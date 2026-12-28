@@ -32,7 +32,8 @@ await writeFile('dist/icons.svg', '<svg xmlns="http://www.w3.org/2000/svg">' + s
 const html = (await readFile('index.html', 'utf8'))
   .replace('/src/main.ts', './assets/main.js')
   .replace('./src/style.css', './assets/style.css');
-await writeFile('dist/index.html', html);
+await writeFile('dist/management.html', html);
+await writeFile('dist/index.html', await readFile('public/desk.html', 'utf8'));
 await writeFile('dist/.nojekyll', '');
 // Ensure control page is present even if public copy already included it.
 try {

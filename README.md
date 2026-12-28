@@ -4,6 +4,8 @@
 
 برای اجرای نسخه جدید در این پوشه `npm run dev` را اجرا کنید. [داشبورد محلی](http://127.0.0.1:4180/) به فایل خصوصی `../data/workbench.sqlite` نیاز دارد. مدیر رایانه می‌تواند کلید هر نقش را از `../data/workbench-access.json` بردارد. فقط کلید همان نقش را به شخص مجاز بدهید. متن پیام‌ها و کلیدها نباید در سایت عمومی منتشر شوند. کلید متیس برای ورود به داشبورد استفاده نمی‌شود.
 
+نمای کلی همان فضای کاری روی [GitHub Pages](https://ninisitev-cyber.github.io/ninisite-managerdashboard.github.io/) با شمارش تجمیعی منتشر می‌شود. جست‌وجوی پیام و بازبینی فقط روی سرور محلی کار می‌کند. داشبورد آمار خزش در [management.html](https://ninisitev-cyber.github.io/ninisite-managerdashboard.github.io/management.html) می‌ماند.
+
 صفحات قدیمی آمار خزش با `npm run legacy` و کنترل خزش با `npm run review` جداگانه اجرا می‌شوند. راهنمای ساخت داده و ارزیابی در `reports/workbench.md` در ریشه پروژه اصلی است.
 
 داشبورد فارسی برای مشاهدهٔ شاخص‌های تجمیعی گردآوری و برچسب‌گذاری داده‌های نی‌نی‌سایت. صفحهٔ «بازبینی خزش» وضعیت URLها، صفحه‌بندی، موضوع‌ها و خطاها را با متن خوانا و نمودارهای روشن توضیح می‌دهد.
@@ -65,7 +67,7 @@ npm run review
 
 گردش‌کار GitHub Actions در `.github/workflows/deploy.yml` با هر push به شاخهٔ `main`، پروژه را می‌سازد و در GitHub Pages منتشر می‌کند. مخزن باید GitHub Pages را روی منبع **GitHub Actions** تنظیم کرده باشد. آدرس معمول مخزن:
 
-`https://ninisitev-cyber.github.io/ninisite-managerdashboard.github.io/`
+`https://ninisitev-cyber.github.io/ninisite-managerdashboard.github.io/` نمای کلی دیدبان است. آمار مدیریتی در `management.html` است.
 
 گزارش مدیریتی یکپارچه به‌صورت صفحهٔ مستقل و خودبسنده در [ninisite_all_in_one.html](https://ninisitev-cyber.github.io/ninisite-managerdashboard.github.io/ninisite_all_in_one.html) منتشر می‌شود.
 

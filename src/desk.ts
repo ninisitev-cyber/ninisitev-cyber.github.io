@@ -154,21 +154,41 @@ function toast(s: string) {
   clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => notice.classList.remove('visible'), 3800);
 }
+const staticHost = () => Boolean(overview.staticHost);
+async function publishedOverview() {
+  const snap = await fetch('./data/desk-overview.json', { cache: 'no-store' });
+  if (!snap.ok) throw new Error(tr('internal'));
+  const payload = await snap.json();
+  return { ...payload, actor: null, evaluation: null, urgent: [], staticHost: true };
+}
 async function api(name: string, body?: Row) {
-  const res = await fetch(
-    './api/desk/' + name,
-    body
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : { cache: 'no-store' },
-  );
-  const payload = await res.json();
-  if (!res.ok) {
-    if (res.status === 401 && name !== 'login') login();
-    throw new Error(tr(payload.error || 'internal'));
+  try {
+    const res = await fetch(
+      './api/desk/' + name,
+      body
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+        : { cache: 'no-store' },
+    );
+    const payload = await res.json();
+    if (!res.ok) {
+      if (res.status === 401 && name !== 'login') login();
+      throw new Error(tr(payload.error || 'internal'));
+    }
+    return payload;
+  } catch (error) {
+    if (!body && name === 'overview') return publishedOverview();
+    if (staticHost()) throw new Error(l('This action needs the local workspace.', 'این کار به فضای کاری محلی نیاز دارد.'));
+    throw error;
   }
-  return payload;
 }
 function login() {
+  if (staticHost()) {
+    dialog.innerHTML = `<div class="modal-body"><div class="row"><h2>${l('Local workspace required', 'فضای کاری محلی لازم است')}</h2>${closeBtn()}</div>
+ <p>${l('This public page shows aggregate counts only. Message search, advertising review and moderation stay on the local server.', 'این صفحه عمومی فقط شمارش‌های تجمیعی را نشان می‌دهد. جست‌وجوی پیام، بازبینی تبلیغ و نظارت روی سرور محلی می‌مانند.')}</p>
+ <small>${l('On the host computer, open', 'روی رایانه میزبان باز کنید')} <bdi dir="ltr">http://127.0.0.1:4180/</bdi></small></div>`;
+    if (!dialog.open) dialog.showModal();
+    return;
+  }
   dialog.innerHTML = `<form id="auth" class="modal-body"><div class="row"><h2>${l('Workspace access', 'ورود به فضای کاری')}</h2>${closeBtn()}</div>
  <p>${l('Use your local analyst, operator or administrator access key. The Metis API key does not sign you in.', 'کلید دسترسی محلی تحلیلگر، بازبین یا مدیر را وارد کنید. کلید متیس برای ورود نیست.')}</p>
  <small>${l('On this computer, open the private file', 'در این رایانه، فایل خصوصی')} <bdi dir="ltr">data/workbench-access.json</bdi> ${l('and copy the key for your assigned role.', 'را باز کنید و کلید نقش خود را بردارید.')}</small>
@@ -190,12 +210,12 @@ function drawShell() {
  <span>${l('NiniSite Watch', 'دیدبان نی‌نی‌سایت')}<small>${l('Content intelligence', 'تحلیل محتوای انجمن')}</small></span></a>
  <nav><h3>${l('Workspace', 'فضای کاری')}</h3>${navLink('overview')}${navLink('content')}${navLink('ads')}
  ${!actor || canReview() ? `<h3>${l('Safety & review', 'ایمنی و بازبینی')}</h3>${navLink('review')}${!actor || actor.role === 'admin' ? navLink('keywords') : ''}${navLink('quality')}` : ''}</nav>
- <div class="side-bottom"><div class="source">${icon('Database')}<div>${l('Local snapshot', 'نسخه محلی داده‌ها')}<small>${date(overview.built)}</small></div></div>
- ${actor ? `<div class="user"><span class="avatar">${icon('UserRound')}</span><div>${tr(actor.role)}<small dir="auto">${esc(actor.name)}</small></div>${act('logout', '', 'LogOut', 'quiet', `title="${l('Sign out', 'خروج')}"`)}</div>` : act('login', l('Sign in', 'ورود'), 'KeyRound', 'wide')}</div></aside>
+ <div class="side-bottom"><div class="source">${icon('Database')}<div>${staticHost() ? l('Published snapshot', 'نسخه منتشرشده') : l('Local snapshot', 'نسخه محلی داده‌ها')}<small>${date(overview.built)}</small></div></div>
+ ${actor ? `<div class="user"><span class="avatar">${icon('UserRound')}</span><div>${tr(actor.role)}<small dir="auto">${esc(actor.name)}</small></div>${act('logout', '', 'LogOut', 'quiet', `title="${l('Sign out', 'خروج')}"`)}</div>` : act('login', staticHost() ? l('Local workspace', 'فضای کاری محلی') : l('Sign in', 'ورود'), 'KeyRound', 'wide')}</div></aside>
  <div class="stage"><header>${act('menu', '', 'Menu', 'quiet mobile', `aria-label="${l('Menu', 'منو')}"`)}
  <form id="global" class="global">${icon('Search')}<input name="q" type="search" autocomplete="off" placeholder="${l('Search messages, topics or brands', 'جست‌وجوی پیام، موضوع یا برند')}" aria-label="${l('Search', 'جست‌وجو')}"><kbd>/</kbd></form>
  <div class="tools">${act('lang', l('فارسی', 'English'), 'Languages', 'quiet')}${act('reload', '', 'RefreshCw', 'quiet', `title="${l('Refresh', 'تازه‌سازی')}"`)}
- ${actor ? '' : act('login', l('Sign in', 'ورود'), 'LockKeyhole', 'primary')}</div></header>
+ ${actor ? '' : act('login', staticHost() ? l('Local workspace', 'فضای کاری محلی') : l('Sign in', 'ورود'), 'LockKeyhole', 'primary')}</div></header>
  <main id="work" tabindex="-1"></main></div>`;
 }
 const heading = (title: string, desc: string, buttons = '') =>
@@ -246,7 +266,7 @@ function home() {
  </div>
  <section class="card brands">${panelTitle(l('Brand mentions', 'اشاره به برندها'), jump('ads', tr('ads')))}<div class="chips">${m.brands.map(([b, n]: Pair) => `<a class="chip" href="#content?brand=${encodeURIComponent(b)}">${esc(b)} <b>${num(n)}</b></a>`).join('')}</div></section>
  ${urgent.length ? `<section class="card">${panelTitle(l('Review next', 'اولویت‌های بازبینی'), jump('review', l('All pending', 'همه موارد')))}${urgent.map((r: Row) => `<a href="#review?id=${encodeURIComponent(r.id)}" class="urgent">${tag(tr(r.priority), r.priority)}<span dir="auto">${esc(r.title)}</span><small>${tr(r.reason)}</small>${dirIcon()}</a>`).join('')}</section>` : ''}
- <p class="foot">${l('Local sample only. Contextual suggestions are provisional. No ads or moderation actions are sent to the forum.', 'فقط نمونه محلی نمایش داده می‌شود. هیچ تبلیغ یا تصمیم نظارتی به انجمن ارسال نمی‌شود.')}</p>`
+ <p class="foot">${staticHost() ? l('Public aggregate view only. Message text, search and review stay on the local workspace. No ads or moderation actions are sent to the forum.', 'فقط نمای تجمیعی عمومی. متن پیام، جست‌وجو و بازبینی روی فضای کاری محلی می‌مانند. هیچ تبلیغ یا تصمیم نظارتی به انجمن ارسال نمی‌شود.') : l('Local sample only. Contextual suggestions are provisional. No ads or moderation actions are sent to the forum.', 'فقط نمونه محلی نمایش داده می‌شود. هیچ تبلیغ یا تصمیم نظارتی به انجمن ارسال نمی‌شود.')}</p>`
   );
 }
 
@@ -655,7 +675,18 @@ async function render(keep = false) {
     if (!active()) selected = page === 'keywords' ? '' : data.items?.[0]?.id || '';
     work.innerHTML =
       blocked || denied
-        ? `<section class="card empty">${icon('LockKeyhole')}<h2>${tr(blocked ? 'signin' : 'denied')}</h2>${blocked ? act('login', l('Sign in', 'ورود'), '', 'primary') : ''}${jump('overview', tr('overview'))}</section>`
+        ? `<section class="card empty">${icon('LockKeyhole')}<h2>${
+            staticHost()
+              ? l('Local workspace required', 'فضای کاری محلی لازم است')
+              : tr(blocked ? 'signin' : 'denied')
+          }</h2><p>${
+            staticHost()
+              ? l(
+                  'Message search, advertising review and moderation stay on the local server. This public page shows aggregate counts only.',
+                  'جست‌وجوی پیام، بازبینی تبلیغ و نظارت روی سرور محلی می‌مانند. این صفحه عمومی فقط شمارش‌های تجمیعی را نشان می‌دهد.',
+                )
+              : ''
+          }</p>${blocked ? act('login', staticHost() ? l('Local workspace', 'فضای کاری محلی') : l('Sign in', 'ورود'), '', 'primary') : ''}${jump('overview', tr('overview'))}</section>`
         : page === 'overview'
           ? home()
           : page === 'quality'
@@ -663,7 +694,7 @@ async function render(keep = false) {
             : page === 'keywords'
               ? library()
               : workspace();
-    if (blocked) login();
+    if (blocked && !staticHost()) login();
     if (!keep) window.scrollTo(0, 0);
     if (active() && page !== 'keywords' && selected !== data.items[0].id)
       document.querySelector('.item[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });

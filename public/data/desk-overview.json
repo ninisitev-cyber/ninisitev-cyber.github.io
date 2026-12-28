@@ -1,0 +1,64 @@
+{
+  "actor": null,
+  "built": "2026-12-28T13:19:07.306894+00:00",
+  "stats": {
+    "pages": 955,
+    "frozen": 1600,
+    "assessed": 684,
+    "branded": 39,
+    "flags": 200,
+    "messages": 7108,
+    "threads": 360
+  },
+  "summary": {
+    "total": 7108,
+    "threads": 360,
+    "topics": [
+      ["parenting", 764],
+      ["health", 559],
+      ["education", 475],
+      ["shopping", 307],
+      ["beauty", 240],
+      ["finance", 196],
+      ["pregnancy", 193],
+      ["food", 176],
+      ["technology", 152],
+      ["travel", 69],
+      ["home", 13]
+    ],
+    "needs": [
+      ["discussion", 5745],
+      ["question", 931],
+      ["experience", 222],
+      ["purchase", 151],
+      ["advice", 59]
+    ],
+    "brands": [
+      ["شیائومی", 11],
+      ["سامسونگ", 8],
+      ["آیفون", 7],
+      ["اسنپ", 6],
+      ["دیجی کالا", 5],
+      ["ماک", 3],
+      ["سریتا", 2],
+      ["لافارر", 1]
+    ],
+    "opinions": [
+      ["neutral", 24],
+      ["positive", 12],
+      ["negative", 6],
+      ["mixed", 1]
+    ]
+  },
+  "moderation": {
+    "total": 1318,
+    "pending": 1318,
+    "high": 10,
+    "reviewed": 0,
+    "terms": 112,
+    "matched": 23
+  },
+  "evaluation": null,
+  "contexts": 2329,
+  "urgent": []
+}
