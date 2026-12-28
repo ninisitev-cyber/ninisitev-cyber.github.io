@@ -8,8 +8,8 @@
       "policy_hint": "review",
       "terms": [
         "قطعی باردار میشی با این روش بدون پزشک",
-        "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
         "guaranteed pregnancy pill no doctor",
+        "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
         "درمان قطعی سرطان بدون پزشک",
         "miracle cure cancer 100%"
       ],
@@ -3960,13 +3960,13 @@
       "is_infinitive": false
     },
     {
-      "term": "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
-      "norm": "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
+      "term": "guaranteed pregnancy pill no doctor",
+      "norm": "guaranteed pregnancy pill no doctor",
       "category": "medical_claim_needs_verification",
       "severity": "medium",
       "policy_hint": "review",
-      "concept_id": "SURFACE_medical_claim_needs_verification_001",
-      "canonical_form": "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
+      "concept_id": "SURFACE_medical_claim_needs_verification_004",
+      "canonical_form": "guaranteed pregnancy pill no doctor",
       "matching_method": "phrase",
       "context_required": false,
       "context_exceptions": [],
@@ -3975,13 +3975,13 @@
       "is_infinitive": false
     },
     {
-      "term": "guaranteed pregnancy pill no doctor",
-      "norm": "guaranteed pregnancy pill no doctor",
+      "term": "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
+      "norm": "داروی گیاهی سرطان را ۱۰۰ خوب میکند",
       "category": "medical_claim_needs_verification",
       "severity": "medium",
       "policy_hint": "review",
-      "concept_id": "SURFACE_medical_claim_needs_verification_004",
-      "canonical_form": "guaranteed pregnancy pill no doctor",
+      "concept_id": "SURFACE_medical_claim_needs_verification_001",
+      "canonical_form": "داروی گیاهی سرطان را ۱۰۰٪ خوب میکند",
       "matching_method": "phrase",
       "context_required": false,
       "context_exceptions": [],

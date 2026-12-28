@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نمونهٔ نی‌نی‌سایت</title>
+  <link rel="stylesheet" href="./demo.css">
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>نمونهٔ نی‌نی‌سایت</h1>
+      <p>داده‌های ذخیره‌شدهٔ خزش و خوشه‌های پیشنهادی برای بازبینی تیم.</p>
+    </header>
+    <p id="status" role="status">در حال بارگیری نمونه…</p>
+    <dl id="metrics" class="metrics" hidden>
+      <div><dt>پیام‌های نمونه</dt><dd id="message-total"></dd></div>
+      <div><dt>موضوع‌ها</dt><dd id="topic-total"></dd></div>
+      <div><dt>پاسخ‌ها</dt><dd id="reply-total"></dd></div>
+      <div><dt>صفحه‌های خوانده‌شده</dt><dd id="page-total"></dd></div>
+    </dl>
+    <section id="messages" aria-labelledby="messages-title" hidden>
+      <h2 id="messages-title">پیام‌های خزش</h2>
+      <p>نمونه بر اساس نوع پیام قابل مرور است. شناسه‌ها در همین نسخه از نمونه تعریف شده‌اند.</p>
+      <label>نوع پیام <select id="message-filter"><option value="">همه</option><option value="topic">موضوع</option><option value="reply">پاسخ</option></select></label>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">شناسهٔ نمونه</th><th scope="col">نوع</th><th scope="col">زبان تشخیص‌داده‌شده</th><th scope="col">تعداد نویسه</th></tr></thead>
+        <tbody id="message-rows"></tbody>
+      </table></div>
+      <div class="pager"><button type="button" id="message-prev">قبلی</button><span id="message-position" role="status"></span><button type="button" id="message-next">بعدی</button></div>
+    </section>
+    <section id="clusters" aria-labelledby="clusters-title" hidden>
+      <h2 id="clusters-title">خوشه‌ها و عنوان‌ها</h2>
+      <p id="cluster-note"></p>
+      <label>روش <select id="cluster-filter"><option value="">همه</option></select></label>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">شناسه</th><th scope="col">روش</th><th scope="col">عنوان</th><th scope="col">تعداد اعضا</th><th scope="col">وضعیت</th></tr></thead>
+        <tbody id="cluster-rows"></tbody>
+      </table></div>
+      <div class="pager"><button type="button" id="cluster-prev">قبلی</button><span id="cluster-position" role="status"></span><button type="button" id="cluster-next">بعدی</button></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,18 +1,28 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#142b40" />
-    <meta name="description" content="Management dashboard for Ninisite crawl coverage and aggregate content analysis, with clear scope limits." />
-    <title>Ninisite Watch | Management Dashboard</title>
+    <meta name="theme-color" content="#112a3d" />
+    <meta name="description" content="پنل مدیریت پایش داده، خزش، برچسب‌گذاری و خوشه‌بندی نی‌نی‌سایت" />
+    <title>نمای کلی | دیدبان نی‌نی‌سایت</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./shell.css" />
     <link rel="stylesheet" href="./src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
-  <body>
-    <a class="skip-link" href="#main">Skip to main content</a>
-    <div id="app"><div class="loading" role="status">Loading published snapshot…</div></div>
-    <noscript>Enable JavaScript to view interactive charts.</noscript>
+  <body class="rtl">
+    <a class="skip-link" href="#main" data-i18n="skipMain">رفتن به محتوای اصلی</a>
+    <div class="sidebar-backdrop" id="shell-backdrop"></div>
+    <div class="app-shell">
+      <aside class="app-sidebar" id="shell-sidebar"></aside>
+      <div class="app-main">
+        <header class="app-topbar" id="shell-topbar"></header>
+        <main id="main" class="app-workspace">
+          <div id="app" class="loading-box" role="status">در حال بارگذاری تصویر داده‌ها…</div>
+        </main>
+      </div>
+    </div>
+    <noscript>برای نمایش نمودارها و جداول، جاوااسکریپت را فعال کنید.</noscript>
   </body>
 </html>

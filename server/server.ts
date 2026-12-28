@@ -1,8 +1,9 @@
 // @ts-nocheck -- Node's built-in SQLite is available in Node 22; this package has no Node typings.
+import { randomUUID, createHash } from 'node:crypto';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { readFile, stat, writeFile, access } from 'node:fs/promises';
+import { readFile, stat, writeFile, access, mkdir, readdir, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants as fsConstants } from 'node:fs';
@@ -17,6 +18,101 @@ const lexicon = path.resolve(process.env.BAD_KEYWORDS_PATH || path.join(repoRoot
 const scanExport = path.join(project, 'public', 'data', 'bad-content-review.json');
 const xlsxExport = path.join(project, 'public', 'data', 'keyword-flags.xlsx');
 const publicLexicon = path.join(project, 'public', 'data', 'bad_content_keywords.json');
+const queueV2 = path.join(repoRoot, 'data', 'content_exclusion', 'review-queue-v2.jsonl');
+const annotationQueueFile = path.resolve(process.env.ANNOTATION_QUEUE_PATH ||
+  await access(queueV2).then(() => queueV2, () => path.join(repoRoot, 'runs', 'system-validation-local', 'ninisite-assessment-queue.jsonl')));
+const annotationStoreDir = path.resolve(
+  process.env.ANNOTATION_STORE_DIR || path.join(repoRoot, 'data', 'content_exclusion', 'human_annotations'),
+);
+const ALLOWED_EXCLUSION_CLASSES = new Set([
+  'political_content',
+  'religious_content',
+  'political_and_religious',
+  'incidental_reference',
+  'neither',
+  'uncertain',
+]);
+
+function safeReviewerId(raw) {
+  const id = String(raw || '').trim().toLowerCase();
+  return /^[a-z0-9\u0600-\u06ff][a-z0-9_\-\u0600-\u06ff]{0,63}$/u.test(id) ? id : '';
+}
+
+async function loadAnnotationQueueItems() {
+  const raw = await readFile(annotationQueueFile, 'utf8');
+  const ids = new Set();
+  return raw.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()).map(line => {
+    const row = JSON.parse(line);
+    if (!row.message_id || ids.has(row.message_id) || !row.taxonomy_version || !row.text_hash || !row.text) {
+      throw new Error('Queue must contain unique versioned messages');
+    }
+    ids.add(row.message_id);
+    const { message_id, text_hash, content_type, taxonomy_version, text } = row;
+    const topic_id = row.topic_id || null;
+    const topic_title = row.topic_title || '';
+    const revision = createHash('sha256').update(JSON.stringify(
+      [message_id, text_hash, taxonomy_version, text, topic_id, topic_title]
+    )).digest('hex');
+    return { message_id, text_hash, content_type, taxonomy_version, text, topic_id, topic_title, revision };
+  });
+}
+
+function currentVote(record, item) {
+  return record && record.text_hash === item.text_hash && record.taxonomy_version === item.taxonomy_version
+    && record.revision === item.revision && record.message_id === item.message_id;
+}
+
+// Serialize read-modify-write operations in the local server. Readers see a
+// complete old or new version, never a partially written reviewer file.
+let voteWrite = Promise.resolve();
+async function saveVote(reviewer, vote) {
+  const operation = voteWrite.then(async () => {
+    const saved = await readReviewerAnnotations(reviewer);
+    saved[vote.message_id] = vote;
+    await writeReviewerAnnotations(reviewer, saved);
+    return saved;
+  });
+  voteWrite = operation.catch(() => {});
+  return operation;
+}
+
+async function readReviewerAnnotations(reviewerId) {
+  const safe = safeReviewerId(reviewerId);
+  if (!safe) return {};
+  const file = path.join(annotationStoreDir, `${safe}.json`);
+  try {
+    const saved = JSON.parse(await readFile(file, 'utf8'));
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('Invalid vote file');
+    return saved;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return {};
+  }
+}
+
+async function writeReviewerAnnotations(reviewerId, records) {
+  const safe = safeReviewerId(reviewerId);
+  if (!safe) throw new Error('Invalid reviewer ID');
+  await mkdir(annotationStoreDir, { recursive: true });
+  const file = path.join(annotationStoreDir, `${safe}.json`);
+  const tmp = file + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(tmp, JSON.stringify(records, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    await rename(tmp, file);
+  } finally {
+    await unlink(tmp).catch(() => {});
+  }
+  return file;
+}
+
+async function listReviewerIds() {
+  try {
+    const names = await readdir(annotationStoreDir);
+    return names.filter(n => n.endsWith('.json')).map(n => n.slice(0, -5)).sort();
+  } catch {
+    return [];
+  }
+}
 const pythonBin = process.env.CRAWLER_PYTHON || path.join(repoRoot, '.venv', 'Scripts', 'python.exe');
 const port = Number(process.env.PORT || 4173);
 const mime = {
@@ -472,7 +568,24 @@ if (process.argv.includes('--export')) {
         const args = kind === 'exclusion'
           ? ['-m', 'content_exclusion.cli', '--limit', limit, 'queue']
           : ['-m', 'segmentation.cli', 'review-queue', '--kind', kind, '--limit', limit, '--comparison-only'];
-        return json(res, 200, await runPythonJson(args, 60_000));
+        const result = await runPythonJson(args, 60_000);
+        if (kind === 'exclusion') {
+          // A legacy excerpt can end before the matched term. Use a longer
+          // redacted source only when its beginning agrees with that excerpt.
+          const records = await loadAnnotationQueueItems().catch(() => []);
+          const sources = new Map(records.map(row => [row.message_id, row]));
+          for (const item of result.items || []) {
+            const source = sources.get(item.message_id);
+            const text = source?.text?.replace(/\s+/gu, ' ').trim();
+            if (!text || !item.excerpt || !text.startsWith(item.excerpt)) continue;
+            const hit = item.evidence?.find(term => term && text.includes(term));
+            if (hit && !item.excerpt.includes(hit)) {
+              const start = Math.max(0, text.indexOf(hit) - 85);
+              item.excerpt = text.slice(start, start + 240);
+            }
+          }
+        }
+        return json(res, 200, result);
       }
       if (url.pathname === '/api/pipeline-review/decision' && req.method === 'POST') {
         const body = await readBody(req);
@@ -485,9 +598,7 @@ if (process.argv.includes('--export')) {
         }
         const notes = String(body.notes || '').slice(0, 500);
         if (kind === 'exclusion') {
-          const args = ['-m', 'content_exclusion.cli', 'review', '--message-id', String(body.message_id || ''), '--action', action, '--reviewer', reviewer, '--notes', notes];
-          if (body.classification) args.push('--classification', String(body.classification));
-          return json(res, 200, await runPythonJson(args, 60_000));
+          return json(res, 403, { error: 'Use independent annotations and a separate adjudicator for exclusions.' });
         }
         if (kind === 'tags') {
           const args = ['-m', 'segmentation.cli', 'review-tag', '--tag-id', String(body.tag_id || ''), '--action', action, '--reviewer', reviewer];
@@ -514,6 +625,136 @@ if (process.argv.includes('--export')) {
         }
         return json(res, 400, { error: 'unknown queue' });
       }
+      if (url.pathname === '/api/annotation/queue' && req.method === 'GET') {
+        const reviewer = String(url.searchParams.get('reviewer') || '').trim();
+        const blind = url.searchParams.get('blind') !== '0';
+        const items = await loadAnnotationQueueItems();
+        const saved = reviewer ? await readReviewerAnnotations(reviewer) : {};
+        const reviewers = blind ? [] : await listReviewerIds();
+        let annotated = 0;
+        let uncertain = 0;
+        let skipped = 0;
+        const enriched = items.map(item => {
+          const vote = saved[item.message_id];
+          const rec = currentVote(vote, item) ? vote : null;
+          if (rec?.classification) {
+            annotated += 1;
+            if (rec.classification === 'uncertain') uncertain += 1;
+          } else if (rec?.skipped) {
+            skipped += 1;
+          }
+          return {
+            ...item,
+            annotation: rec ? {
+              classification: rec.classification || null,
+              topic_category: rec.topic_category || '',
+              brand_spans: Array.isArray(rec.brand_spans) ? rec.brand_spans : [],
+              notes: rec.notes || '',
+              skipped: Boolean(rec.skipped),
+              updated_at: rec.updated_at || null,
+            } : null,
+          };
+        });
+        return json(res, 200, {
+          queue_file: path.relative(repoRoot, annotationQueueFile),
+          reviewer: safeReviewerId(reviewer),
+          blind,
+          reviewers,
+          total: enriched.length,
+          annotated,
+          uncertain,
+          skipped,
+          remaining: enriched.length - annotated - skipped,
+          items: enriched,
+        });
+      }
+      if (url.pathname === '/api/annotation/save' && req.method === 'POST') {
+        const body = await readBody(req);
+        const reviewer = safeReviewerId(body.reviewer);
+        const messageId = String(body.message_id || '').trim();
+        const textHash = String(body.text_hash || '').trim();
+        const classification = body.classification ? String(body.classification).trim() : null;
+        const skipped = Boolean(body.skipped);
+        if (!reviewer) return json(res, 400, { error: 'reviewer is required' });
+        if (!messageId || !textHash) return json(res, 400, { error: 'message_id and text_hash are required' });
+        if (classification && !ALLOWED_EXCLUSION_CLASSES.has(classification)) {
+          return json(res, 400, { error: 'invalid classification' });
+        }
+        if (!classification && !skipped) {
+          return json(res, 400, { error: 'classification or skipped flag is required' });
+        }
+        const items = await loadAnnotationQueueItems();
+        const item = items.find(row => row.message_id === messageId);
+        if (!item) return json(res, 404, { error: 'Unknown message' });
+        if (!currentVote(body, item)) return json(res, 409, { error: 'Message or taxonomy changed. Reload the queue.' });
+        const brandSpans = Array.isArray(body.brand_spans)
+          ? body.brand_spans.map(x => String(x || '').trim()).filter(Boolean).slice(0, 20)
+          : String(body.brand_spans || '').split(/[,،]+/).map(x => x.trim()).filter(Boolean).slice(0, 20);
+        const saved = await saveVote(reviewer, {
+          taxonomy_version: item.taxonomy_version, revision: item.revision,
+          message_id: messageId,
+          text_hash: textHash,
+          classification,
+          topic_category: String(body.topic_category || '').trim().slice(0, 120),
+          brand_spans: brandSpans,
+          notes: String(body.notes || '').trim().slice(0, 600),
+          skipped: classification ? false : skipped,
+          updated_at: new Date().toISOString(),
+        });
+        const current = items.map(i => saved[i.message_id]).filter((vote, index) => currentVote(vote, items[index]));
+        const annotated = current.filter(r => r.classification).length;
+        const uncertain = current.filter(r => r.classification === 'uncertain').length;
+        const skippedCount = current.filter(r => !r.classification && r.skipped).length;
+        return json(res, 200, { ok: true, reviewer, message_id: messageId, annotated, uncertain, skipped: skippedCount });
+      }
+      if (url.pathname === '/api/annotation/export' && req.method === 'GET') {
+        const reviewer = safeReviewerId(url.searchParams.get('reviewer'));
+        if (!reviewer) return json(res, 400, { error: 'reviewer is required' });
+        const items = await loadAnnotationQueueItems();
+        const saved = await readReviewerAnnotations(reviewer);
+        const lines = [];
+        for (const item of items) {
+          const rec = saved[item.message_id];
+          if (!rec || !rec.classification) continue;
+          if (!currentVote(rec, item)) return json(res, 409, { error: 'Stale vote. Review the current revision before exporting.' });
+          const row = {
+            message_id: item.message_id,
+            text_hash: rec.text_hash,
+            revision: rec.revision,
+            content_type: item.content_type,
+            taxonomy_version: rec.taxonomy_version,
+            text: item.text,
+            annotation_source: 'human',
+            annotation_status: 'reviewed',
+            classification: rec.classification,
+            reviewer,
+            notes: rec.notes || '',
+          };
+          if (rec.topic_category) row.topic_category = rec.topic_category;
+          if (Array.isArray(rec.brand_spans) && rec.brand_spans.length) row.brand_spans = rec.brand_spans;
+          lines.push(JSON.stringify(row));
+        }
+        const payload = lines.join('\n') + (lines.length ? '\n' : '');
+        res.writeHead(200, {
+          'Content-Type': 'application/x-ndjson; charset=utf-8',
+          'Content-Disposition': `attachment; filename="review-votes-${encodeURIComponent(reviewer)}.jsonl"`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(payload);
+      }
+      if (url.pathname === '/api/annotation/import' && req.method === 'POST') {
+        return json(res, 403, { error: 'Independent votes require separate adjudication before import.' });
+      }
+      if (url.pathname === '/api/cluster-catalog' && req.method === 'GET') {
+        const catalogPath = path.join(repoRoot, 'reports', 'dashboard_cluster_representatives.json');
+        try {
+          const raw = await readFile(catalogPath, 'utf8');
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          return res.end(raw);
+        } catch {
+          return json(res, 200, { clusters: [] });
+        }
+      }
       if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Unknown API route' });
       if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed' });
       const name = decodeURIComponent(url.pathname);
@@ -529,11 +770,10 @@ if (process.argv.includes('--export')) {
       json(res, 500, { error: error instanceof Error ? error.message : 'Server error' });
     }
   }).listen(port, '127.0.0.1', () => {
-    console.log(`Control dashboard: http://127.0.0.1:${port}/control.html`);
-    console.log(`Detector:          http://127.0.0.1:${port}/detector.html`);
-    console.log(`Crawl review:      http://127.0.0.1:${port}/crawl-review.html`);
-    console.log(`Segmentation:      http://127.0.0.1:${port}/segmentation.html`);
-    console.log(`Pipeline review:   http://127.0.0.1:${port}/pipeline-review.html`);
+    console.log(`Overview:          http://127.0.0.1:${port}/index.html`);
+    console.log(`Crawl:             http://127.0.0.1:${port}/crawl.html`);
+    console.log(`Labels & review:   http://127.0.0.1:${port}/review.html`);
+    console.log(`Topics & audience: http://127.0.0.1:${port}/topics.html`);
     // Start after listen so a blocked SQLite open cannot prevent binding the port.
     setImmediate(() => {
       void syncPublicLexicon();

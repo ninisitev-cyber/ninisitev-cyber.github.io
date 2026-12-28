@@ -1,10 +1,39 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { icons } from 'lucide';
 await mkdir('dist/assets', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 await cp('src/style.css', 'dist/assets/style.css');
-const html = (await readFile('index.html','utf8')).replace('/src/main.ts','./assets/main.js').replace('./src/style.css','./assets/style.css');
-await writeFile('dist/index.html',html);
-await writeFile('dist/.nojekyll','');
+for (const part of ['arabic', 'latin']) {
+  await cp(
+    'node_modules/@fontsource-variable/vazirmatn/files/vazirmatn-' + part + '-wght-normal.woff2',
+    'dist/' + part + '.woff2',
+  );
+}
+const names =
+  'LayoutGrid MessagesSquare Megaphone ShieldCheck BookOpenText Search CircleCheck ChartColumn ListFilter ScanSearch BadgeCheck ScanLine Ellipsis ArrowUpRight Sparkles FileJson Languages PanelLeft ExternalLink ArrowRight ArrowLeft X Plus Trash2 Pencil Check Download ChevronRight ChevronLeft RefreshCw Database LogOut LockKeyhole Clock ShieldAlert Menu FolderSearch Layers SlidersHorizontal MessageSquareText TrendingUp Bookmark Info KeyRound CircleHelp Tags ArrowDownUp Filter Link2 ChartPie UserRound CircleAlert CheckCheck BookOpen TextSearch Activity ClipboardCheck Inbox CornerDownLeft'.split(
+    ' ',
+  );
+const symbols = names.map((name) => {
+  const paths = icons[name]
+    .map(
+      ([tag, props]) =>
+        '<' +
+        tag +
+        ' ' +
+        Object.entries(props)
+          .map(([k, v]) => k + '="' + v + '"')
+          .join(' ') +
+        '/>',
+    )
+    .join('');
+  return '<symbol id="' + name + '" viewBox="0 0 24 24">' + paths + '</symbol>';
+});
+await writeFile('dist/icons.svg', '<svg xmlns="http://www.w3.org/2000/svg">' + symbols.join('') + '</svg>');
+const html = (await readFile('index.html', 'utf8'))
+  .replace('/src/main.ts', './assets/main.js')
+  .replace('./src/style.css', './assets/style.css');
+await writeFile('dist/index.html', html);
+await writeFile('dist/.nojekyll', '');
 // Ensure control page is present even if public copy already included it.
 try {
   await readFile('dist/control.html', 'utf8');

@@ -1,48 +1,16 @@
 <!doctype html>
-<html lang="en" dir="ltr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#123246">
-  <meta name="description" content="Readable crawl coverage report: URLs, pagination, and failures">
-  <title data-i18n-title="crawlTitle">Crawl review | Ninisite Watch</title>
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./crawl-review.css">
-  <link rel="stylesheet" href="./detector.css">
-  <script type="module" src="./assets/crawl-review.js"></script>
-</head>
-<body class="ltr">
-  <a class="skip" href="#review" data-i18n="crawlSkip">Skip to report</a>
-  <header class="site-header"><div class="wrap header-inner">
-    <a class="brand" href="./index.html" data-i18n="brand">Ninisite Watch</a>
-    <nav data-i18n-aria="navMain" aria-label="Main">
-      <a href="./index.html" data-i18n="navDashboard">Dashboard</a>
-      <a href="./control.html" data-i18n="navControl">Control</a>
-      <a href="./detector.html" data-i18n="navDetector">Detector</a>
-      <a href="./classification.html">رده‌بندی محتوا</a>
-      <a href="./segmentation.html">بخش‌بندی مخاطب</a>
-      <a href="./pipeline-review.html" data-i18n="navPipelineReview">Pipeline review</a>
-      <a aria-current="page" href="./crawl-review.html" data-i18n="navCrawlReview">Crawl review</a>
-      <a href="./ninisite_all_in_one.html" data-i18n="navAnalysis">Analysis report</a>
-    </nav>
-    <div class="lang-switch" data-lang-switch data-i18n-aria="langSwitch" aria-label="Language"></div>
-  </div></header>
-  <main id="review" class="wrap">
-    <section class="hero">
-      <div>
-        <p class="eyebrow" data-i18n="crawlEyebrow">CRAWL REVIEW</p>
-        <h1 data-i18n="crawlH1">How is the crawl doing?</h1>
-        <p class="lead" data-i18n="crawlLead">URL coverage, successful pages, pagination progress, and failure reasons from the crawl database. Pending counts can rise as new links are discovered.</p>
-      </div>
-      <div class="actions">
-        <button type="button" id="update" class="primary" data-i18n="refreshAnalysis">Refresh analysis</button>
-        <p id="source-mode" aria-live="polite" data-i18n="loadingData">Loading data…</p>
-      </div>
-    </section>
-    <div id="error" role="alert" hidden></div>
-    <div id="content" aria-live="polite"><p class="loading" data-i18n="loadingReport">Loading report…</p></div>
-    <div id="class-panel"></div>
-  </main>
-  <footer class="wrap footer" data-i18n="crawlFooter">Aggregate crawl coverage only. User message text is not shown on this page.</footer>
-</body>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0; url=./crawl.html" />
+    <title>انتقال به صفحهٔ خزش | دیدبان نی‌نی‌سایت</title>
+    <link rel="stylesheet" href="./shell.css" />
+    <script>window.location.replace('./crawl.html' + window.location.search + window.location.hash);</script>
+  </head>
+  <body style="padding:32px;">
+    <div class="card" style="max-width:520px;margin:40px auto;">
+      <p>این صفحه در صفحهٔ یکپارچهٔ <a href="./crawl.html">خزش (Crawl)</a> ادغام شده است.</p>
+      <a class="btn btn-primary" href="./crawl.html">رفتن به صفحهٔ خزش</a>
+    </div>
+  </body>
 </html>

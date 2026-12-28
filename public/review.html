@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#112a3d" />
+    <title>برچسب و بازبینی | دیدبان نی‌نی‌سایت</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./shell.css" />
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./assets/review.js"></script>
+  </head>
+  <body class="rtl">
+    <a class="skip-link" href="#main" data-i18n="skipMain">رفتن به محتوای اصلی</a>
+    <div class="sidebar-backdrop" id="shell-backdrop"></div>
+    <div class="app-shell">
+      <aside class="app-sidebar" id="shell-sidebar"></aside>
+      <div class="app-main">
+        <header class="app-topbar" id="shell-topbar"></header>
+        <main id="main" class="app-workspace">
+          <section class="page-hero">
+            <div class="page-hero-copy">
+              <div class="eyebrow" data-i18n="reviewEyebrow">برچسب‌گذاری، بازبینی و ارزیابی انسانی</div>
+              <h1 data-i18n="reviewH1">برچسب‌ها، صف بازبینی و برچسب‌گذاری انسانی</h1>
+              <p data-i18n="reviewLead">شواهد صف بازبینی را با کلیدواژهٔ هایلایت‌شده ببینید، مجموعهٔ طلایی انسانی را با حالت بازبین دوم کور برچسب بزنید، یا تحلیل زندهٔ کلیدواژه را اجرا کنید.</p>
+            </div>
+            <div class="hero-meta" id="review-hero-meta"></div>
+          </section>
+
+          <div class="tab-bar" role="tablist" aria-label="Review sections">
+            <button type="button" class="tab-btn" role="tab" id="tab-queue" data-tab="queue" aria-selected="true" aria-controls="panel-queue" data-i18n="tabQueue">صف بازبینی</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-annotate" data-tab="annotate" aria-selected="false" aria-controls="panel-annotate" data-i18n="tabAnnotate">برچسب‌گذاری انسانی</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-detector" data-tab="detector" aria-selected="false" aria-controls="panel-detector" data-i18n="tabDetector">کلیدواژه و تحلیل زنده</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-classifier" data-tab="classifier" aria-selected="false" aria-controls="panel-classifier" data-i18n="tabClassifier">رکوردهای طبقه‌بند</button>
+          </div>
+
+          <section id="panel-queue" class="tab-panel" role="tabpanel" aria-labelledby="tab-queue"></section>
+          <section id="panel-annotate" class="tab-panel" role="tabpanel" aria-labelledby="tab-annotate" hidden></section>
+          <section id="panel-detector" class="tab-panel" role="tabpanel" aria-labelledby="tab-detector" hidden></section>
+          <section id="panel-classifier" class="tab-panel" role="tabpanel" aria-labelledby="tab-classifier" hidden></section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

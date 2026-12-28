@@ -5,16 +5,17 @@
   "taxonomyVersion": "1.0.0",
   "classifierVersion": "political-religious-v1",
   "storePresent": true,
-  "runs": 6,
-  "decisions": 1025,
-  "eligible": 1000,
-  "excluded": 25,
-  "reviewPending": 25,
-  "apiCostUsd": 0.0,
+  "runs": 7,
+  "decisions": 2408,
+  "eligible": 1276,
+  "excluded": 107,
+  "reviewPending": 0,
+  "apiCostUsd": null,
   "limitations": [
     "Human gold is not present. These counts are operational, not accuracy.",
     "This payload has no message text, user ids, or evidence phrases.",
     "Exclusion does not delete crawled source rows.",
+    "Metis token usage is recorded separately. Final billing is unavailable.",
     "The development brand list is not a complete brand database.",
     "Cluster labels still propagate only after a stored human review.",
     "Cohere embed-v4 is optional and verified via Metis embeddings; chat completions are not used as vectors."
@@ -37,17 +38,17 @@
       "reason": "The documented chat-completions URL returned 404 and no numeric vector. Generated text was not converted into an embedding."
     },
     "latestComparison": {
-      "runId": "embed-v4-20261212T110314Z-75d3d83ace-45ad7822",
-      "dryRun": false,
+      "runId": "embed-v4-20261215T180107Z-75d3d83ace-28ecaf27",
+      "dryRun": true,
       "messages": 1000,
-      "measuredUsd": 7.5e-05,
-      "inputTokens": 566,
+      "measuredUsd": null,
+      "inputTokens": null,
       "labelsPropagated": false,
       "humanVerifiedAccuracy": null,
       "productionReady": false,
       "hdbscanNoise": {
         "localTfidf": 0.8443,
-        "cohere": 0.9567
+        "cohere": null
       }
     }
   },

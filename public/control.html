@@ -1,61 +1,16 @@
 <!doctype html>
-<html lang="en" dir="ltr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#123246">
-  <meta name="description" content="Crawl control center with automatic analysis and keyword pre-screen">
-  <title data-i18n-title="controlTitle">Control | Ninisite Watch</title>
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./crawl-review.css">
-  <link rel="stylesheet" href="./control.css">
-  <link rel="stylesheet" href="./detector.css">
-  <script type="module" src="./assets/control.js"></script>
-</head>
-<body class="ltr">
-  <a class="skip" href="#control" data-i18n="controlSkip">Skip to control center</a>
-  <header class="site-header"><div class="wrap header-inner">
-    <a class="brand" href="./index.html" data-i18n="brand">Ninisite Watch</a>
-    <nav data-i18n-aria="navMain" aria-label="Main">
-      <a href="./index.html" data-i18n="navDashboard">Dashboard</a>
-      <a aria-current="page" href="./control.html" data-i18n="navControl">Control</a>
-      <a href="./detector.html" data-i18n="navDetector">Detector</a>
-      <a href="./classification.html">رده‌بندی محتوا</a>
-      <a href="./segmentation.html">بخش‌بندی مخاطب</a>
-      <a href="./pipeline-review.html" data-i18n="navPipelineReview">Pipeline review</a>
-      <a href="./crawl-review.html" data-i18n="navCrawlReview">Crawl review</a>
-      <a href="./ninisite_all_in_one.html" data-i18n="navAnalysis">Analysis report</a>
-    </nav>
-    <div class="lang-switch" data-lang-switch data-i18n-aria="langSwitch" aria-label="Language"></div>
-  </div></header>
-  <main id="control" class="wrap">
-    <section class="hero">
-      <div>
-        <p class="eyebrow" data-i18n="controlEyebrow">CONTROL CENTER</p>
-        <h1 data-i18n="controlH1">Crawl status, auto-analysis, keyword review</h1>
-        <p class="lead" data-i18n="controlLead">Connected to the crawl database for live coverage stats and keyword pre-screen of stored topic pages. Keyword hits are provisional referrals for human review, not legal findings.</p>
-      </div>
-      <div class="actions stack">
-        <button type="button" id="refresh" class="primary" data-i18n="refreshAnalysis">Refresh analysis</button>
-        <label class="auto"><input type="checkbox" id="auto" checked> <span data-i18n="autoRefresh">Auto-refresh every 30 seconds</span></label>
-        <p id="source-mode" aria-live="polite" data-i18n="connecting">Connecting…</p>
-      </div>
-    </section>
-
-    <section class="panel scan-panel">
-      <h2 data-i18n="quickReviewTitle">Quick keyword review of crawled posts</h2>
-      <p data-i18n="quickReviewHelp">Scans stored topic pages only. Ads are not crawled. Choose review depth:</p>
-      <div class="scan-actions">
-        <button type="button" id="scan3" class="secondary" data-i18n="review3">Review last 3 pages / topic</button>
-        <button type="button" id="scan10" class="secondary" data-i18n="review10">Review last 10 pages / topic</button>
-        <a class="secondary link-btn" href="./detector.html" data-i18n="openDetectorExcel">Open detector + Excel</a>
-      </div>
-      <p id="scan-status" class="note" aria-live="polite" data-i18n="readyToScan">Ready to scan</p>
-    </section>
-
-    <div id="error" role="alert" hidden></div>
-    <div id="content" aria-live="polite"><p class="loading" data-i18n="loadingControl">Loading control center…</p></div>
-  </main>
-  <footer class="wrap footer" data-i18n="controlFooter">Aggregate crawl stats and keyword flags for internal review. Full user posts are not published here.</footer>
-</body>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0; url=./crawl.html" />
+    <title>انتقال به صفحهٔ خزش | دیدبان نی‌نی‌سایت</title>
+    <link rel="stylesheet" href="./shell.css" />
+    <script>window.location.replace('./crawl.html' + window.location.search + window.location.hash);</script>
+  </head>
+  <body style="padding:32px;">
+    <div class="card" style="max-width:520px;margin:40px auto;">
+      <p>مرکز کنترل در صفحهٔ یکپارچهٔ <a href="./crawl.html">خزش (Crawl)</a> ادغام شده است.</p>
+      <a class="btn btn-primary" href="./crawl.html">رفتن به صفحهٔ خزش</a>
+    </div>
+  </body>
 </html>

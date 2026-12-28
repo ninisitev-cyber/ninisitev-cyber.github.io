@@ -1,53 +1,48 @@
 {
   "schemaVersion": 1,
-  "analyzedAt": "2026-12-13T19:20:45.482712+00:00",
+  "analyzedAt": "2026-12-28T06:21:22.900393+00:00",
   "source": "SQLite fast aggregates",
-  "databaseUpdatedAt": "2026-12-05T12:56:23.900102+00:00",
-  "discovered": 414475,
-  "inScope": 220922,
-  "successfulPages": 20718,
+  "databaseUpdatedAt": "2026-12-27T23:03:36.779389+00:00",
+  "pageCountAsOf": "2026-12-28T06:19:58.374626+00:00",
+  "discovered": 414483,
+  "inScope": 233722,
+  "successfulPages": 16767,
   "topicPages": 59,
   "statuses": {
-    "completed": 20718,
-    "pending": 199901,
-    "processing": 2,
-    "failed": 301,
-    "skipped": 193553,
+    "completed": 20722,
+    "pending": 167879,
+    "processing": 0,
+    "failed": 297,
+    "skipped": 225585,
     "blocked": 0
   },
-  "coveragePercent": 9.377970505427255,
+  "coveragePercent": 8.866088772130993,
   "pagination": {
     "total": 4481,
-    "completed": 1533
+    "completed": 1535
   },
   "run": {
-    "id": "9a205732-fadf-431d-b3dc-9ee1664401e2",
-    "status": "running",
-    "startedAt": "2026-12-05T08:29:40.530191+00:00",
-    "endedAt": null,
-    "notes": null,
-    "lastRequestAt": "2026-12-05T12:56:23.848852+00:00",
+    "id": "6d330b3b-7909-41ab-b403-16db8c6e1f1c",
+    "status": "incomplete",
+    "startedAt": "2026-12-27T23:03:29.634893+00:00",
+    "endedAt": "2026-12-27T23:03:37.146153+00:00",
+    "lastRequestAt": "2026-12-27T23:03:36.779389+00:00",
     "requestRecentlyObserved": false
   },
   "adsSkipped": 8,
   "topics": {
-    "topics_discovered": 40230,
+    "topics_discovered": 40443,
     "topics_with_first_ten_pages": 59,
     "shorter_topics_complete": 1045,
-    "topics_pending": 39126,
-    "topic_page_goal": 10,
-    "coverage_file": "D:\\git\\crawller\\data\\topic_coverage.csv"
+    "topics_pending": 39339,
+    "topic_page_goal": 10
   },
-  "topicsUpdatedAt": "2026-12-05T12:46:47.929707+00:00",
+  "topicsUpdatedAt": "2026-12-28T06:16:28.871771+00:00",
   "history": [],
   "failures": [
     {
       "reason": "HTTP 410",
       "count": 293
-    },
-    {
-      "reason": "RuntimeError: Cannot send a request, as the client has been closed.",
-      "count": 4
     },
     {
       "reason": "HTTP 400",
@@ -61,7 +56,11 @@
   "exclusions": [
     {
       "reason": "out of scope: external host",
-      "count": 180752
+      "count": 180757
+    },
+    {
+      "reason": "excluded member profile",
+      "count": 32027
     },
     {
       "reason": "pagination limit 3: logical page 4",
@@ -86,10 +85,6 @@
     {
       "reason": "pagination limit 3: logical page 9",
       "count": 1298
-    },
-    {
-      "reason": "pagination limit 3: logical page 10",
-      "count": 1257
     }
   ],
   "complete": false

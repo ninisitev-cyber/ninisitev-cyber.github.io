@@ -1,0 +1,15 @@
+{
+  "version": "topic-research-v2",
+  "status": "cohort_frozen",
+  "extracted_messages": 1600,
+  "assessed_unique": 1000,
+  "splits": {
+    "discovery": 589,
+    "dev": 211,
+    "test": 200
+  },
+  "methods": {},
+  "api_requests": 0,
+  "incremental_usd": 0,
+  "human_evaluated": false
+}
