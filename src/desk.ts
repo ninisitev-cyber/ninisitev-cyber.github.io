@@ -20,6 +20,7 @@ const date = (s: string) =>
 const icon = (id: string) => `<svg class="icon" aria-hidden="true"><use href="./icons.svg#${id}"/></svg>`;
 const dirIcon = () => icon(fa ? 'ArrowLeft' : 'ArrowRight');
 const dictionary: Record<string, [string, string]> = {
+  sampleOpinion: ['Sample brand opinion', 'نظر نمونه درباره برند'],
   overview: ['Overview', 'نمای کلی'],
   content: ['Explore content', 'کاوش محتوا'],
   ads: ['Ad opportunities', 'فرصت‌های تبلیغاتی'],
@@ -154,41 +155,43 @@ function toast(s: string) {
   clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => notice.classList.remove('visible'), 3800);
 }
-const staticHost = () => Boolean(overview.staticHost);
-async function publishedOverview() {
-  const snap = await fetch('./data/desk-overview.json', { cache: 'no-store' });
-  if (!snap.ok) throw new Error(tr('internal'));
-  const payload = await snap.json();
-  return { ...payload, actor: null, evaluation: null, urgent: [], staticHost: true };
-}
-async function api(name: string, body?: Row) {
-  try {
-    const res = await fetch(
-      './api/desk/' + name,
-      body
-        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-        : { cache: 'no-store' },
-    );
-    const payload = await res.json();
-    if (!res.ok) {
-      if (res.status === 401 && name !== 'login') login();
-      throw new Error(tr(payload.error || 'internal'));
+const staticHost = () =>
+  document.documentElement.hasAttribute('data-samples') || location.hostname.endsWith('.github.io');
+let samples: import('./samples.js').Samples;
+let snapshot: Row | undefined;
+async function api(name: string, body?: Row): Promise<any> {
+  if (staticHost()) {
+    if (!samples) {
+      const { Samples } = await import('./samples.js');
+      samples ??= new Samples();
     }
-    return payload;
-  } catch (error) {
-    if (!body && name === 'overview') return publishedOverview();
-    if (staticHost()) throw new Error(l('This action needs the local workspace.', 'این کار به فضای کاری محلی نیاز دارد.'));
-    throw error;
+    if (!snapshot) {
+      const snap = await fetch('./data/desk-overview.json', { cache: 'no-store' });
+      if (!snap.ok) throw new Error(l('Could not load the snapshot.', 'بارگذاری داده‌ها انجام نشد.'));
+      snapshot = await snap.json();
+    }
+    try {
+      const response = samples.request(name, body);
+      return name === 'overview' ? { ...snapshot, actor: null, urgent: [], sample: response } : response;
+    } catch (e) {
+      throw new Error(tr((e as Error).message));
+    }
   }
+  const res = await fetch(
+    './api/desk/' + name,
+    body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { cache: 'no-store' },
+  );
+  const payload = await res.json();
+  if (!res.ok) {
+    if (res.status === 401 && name !== 'login') login();
+    throw new Error(tr(payload.error || 'internal'));
+  }
+  return payload;
 }
 function login() {
-  if (staticHost()) {
-    dialog.innerHTML = `<div class="modal-body"><div class="row"><h2>${l('Local workspace required', 'فضای کاری محلی لازم است')}</h2>${closeBtn()}</div>
- <p>${l('This public page shows aggregate counts only. Message search, advertising review and moderation stay on the local server.', 'این صفحه عمومی فقط شمارش‌های تجمیعی را نشان می‌دهد. جست‌وجوی پیام، بازبینی تبلیغ و نظارت روی سرور محلی می‌مانند.')}</p>
- <small>${l('On the host computer, open', 'روی رایانه میزبان باز کنید')} <bdi dir="ltr">http://127.0.0.1:4180/</bdi></small></div>`;
-    if (!dialog.open) dialog.showModal();
-    return;
-  }
+  if (staticHost()) return;
   dialog.innerHTML = `<form id="auth" class="modal-body"><div class="row"><h2>${l('Workspace access', 'ورود به فضای کاری')}</h2>${closeBtn()}</div>
  <p>${l('Use your local analyst, operator or administrator access key. The Metis API key does not sign you in.', 'کلید دسترسی محلی تحلیلگر، بازبین یا مدیر را وارد کنید. کلید متیس برای ورود نیست.')}</p>
  <small>${l('On this computer, open the private file', 'در این رایانه، فایل خصوصی')} <bdi dir="ltr">data/workbench-access.json</bdi> ${l('and copy the key for your assigned role.', 'را باز کنید و کلید نقش خود را بردارید.')}</small>
@@ -202,24 +205,41 @@ function drawShell() {
   document.documentElement.dir = fa ? 'rtl' : 'ltr';
   document.title = tr(page) + ' | ' + l('NiniSite Watch', 'دیدبان نی‌نی‌سایت');
   const actor = overview.actor;
+  const badge = (key: Page) =>
+    staticHost() ? overview.sample.sizes[key] : key === 'review' ? overview.moderation.pending : undefined;
   const navLink = (key: Page) =>
-    `<a href="#${key}" class="nav ${page === key ? 'current' : ''}" ${page === key ? 'aria-current="page"' : ''}>${icon(nav[key])}${tr(key)}${key === 'review' ? `<b>${num(overview.moderation.pending)}</b>` : ''}</a>`;
+    `<a href="#${key}" class="nav ${page === key ? 'current' : ''}" ${page === key ? 'aria-current="page"' : ''}>${icon(nav[key])}${tr(key)}${badge(key) !== undefined ? `<b>${num(badge(key))}</b>` : ''}</a>`;
   shell.innerHTML = `<a class="skip" href="#work">${l('Skip to content', 'رفتن به محتوا')}</a>
  <div id="shade" data-action="menu"></div><aside>
  <a href="#overview" class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#8072fe"/><path d="M9 19a11 11 0 1 1 6 10l-6 2 2-6" fill="white"/><path d="M15 22v-4m5 7V14m5 8v-4" stroke="#6759de" stroke-width="2.7" stroke-linecap="round"/></svg>
  <span>${l('NiniSite Watch', 'دیدبان نی‌نی‌سایت')}<small>${l('Content intelligence', 'تحلیل محتوای انجمن')}</small></span></a>
- <nav><h3>${l('Workspace', 'فضای کاری')}</h3>${navLink('overview')}${navLink('content')}${navLink('ads')}
+ <nav><h3>${staticHost() ? l('Public demo', 'نسخه نمایشی') : l('Workspace', 'فضای کاری')}</h3>${navLink('overview')}${navLink('content')}${navLink('ads')}
  ${!actor || canReview() ? `<h3>${l('Safety & review', 'ایمنی و بازبینی')}</h3>${navLink('review')}${!actor || actor.role === 'admin' ? navLink('keywords') : ''}${navLink('quality')}` : ''}</nav>
  <div class="side-bottom"><div class="source">${icon('Database')}<div>${staticHost() ? l('Published snapshot', 'نسخه منتشرشده') : l('Local snapshot', 'نسخه محلی داده‌ها')}<small>${date(overview.built)}</small></div></div>
- ${actor ? `<div class="user"><span class="avatar">${icon('UserRound')}</span><div>${tr(actor.role)}<small dir="auto">${esc(actor.name)}</small></div>${act('logout', '', 'LogOut', 'quiet', `title="${l('Sign out', 'خروج')}"`)}</div>` : act('login', staticHost() ? l('Local workspace', 'فضای کاری محلی') : l('Sign in', 'ورود'), 'KeyRound', 'wide')}</div></aside>
+ ${staticHost() ? `<a class="btn wide" href="./management.html">${icon('Activity')}${l('Crawl statistics', 'آمار خزش')}</a>` : actor ? `<div class="user"><span class="avatar">${icon('UserRound')}</span><div>${tr(actor.role)}<small dir="auto">${esc(actor.name)}</small></div>${act('logout', '', 'LogOut', 'quiet', `title="${l('Sign out', 'خروج')}"`)}</div>` : act('login', l('Sign in', 'ورود'), 'KeyRound', 'wide')}</div></aside>
  <div class="stage"><header>${act('menu', '', 'Menu', 'quiet mobile', `aria-label="${l('Menu', 'منو')}"`)}
- <form id="global" class="global">${icon('Search')}<input name="q" type="search" autocomplete="off" placeholder="${l('Search messages, topics or brands', 'جست‌وجوی پیام، موضوع یا برند')}" aria-label="${l('Search', 'جست‌وجو')}"><kbd>/</kbd></form>
+ <form id="global" class="global">${icon('Search')}<input name="q" type="search" autocomplete="off" placeholder="${staticHost() ? l('Search sample messages and brands', 'جست‌وجو در پیام‌ها و برندهای نمونه') : l('Search messages, topics or brands', 'جست‌وجوی پیام، موضوع یا برند')}" aria-label="${l('Search', 'جست‌وجو')}"><kbd>/</kbd></form>
  <div class="tools">${act('lang', l('فارسی', 'English'), 'Languages', 'quiet')}${act('reload', '', 'RefreshCw', 'quiet', `title="${l('Refresh', 'تازه‌سازی')}"`)}
- ${actor ? '' : act('login', staticHost() ? l('Local workspace', 'فضای کاری محلی') : l('Sign in', 'ورود'), 'LockKeyhole', 'primary')}</div></header>
+ ${actor || staticHost() ? '' : act('login', l('Sign in', 'ورود'), 'LockKeyhole', 'primary')}</div></header>
  <main id="work" tabindex="-1"></main></div>`;
 }
+function sampleNotice() {
+  if (!staticHost()) return '';
+  const home = page === 'overview';
+  const text = home
+    ? l(
+        'The charts show the real snapshot. Explore 20 fictional examples in each section.',
+        'نمودارها آمار واقعی را نشان می‌دهند. در هر بخش ۲۰ نمونه ساختگی را امتحان کنید.',
+      )
+    : l(
+        'Fictional examples. Edits and notes disappear when you reload this page.',
+        'نمونه‌ها ساختگی هستند. با بارگذاری دوباره صفحه، تغییرات و یادداشت‌ها پاک می‌شوند.',
+      );
+  return `<div class="sample-note">${icon('Info')}<span>${text}</span>${home ? jump('content', l('Try it', 'دیدن نمونه‌ها')) : act('reset-demo', l('Reset demo', 'بازنشانی نمونه‌ها'), 'RefreshCw', 'quiet')}</div>`;
+}
 const heading = (title: string, desc: string, buttons = '') =>
-  `<div class="heading"><div><h1>${title}</h1><p>${desc}</p></div><div class="toolbar">${buttons}</div></div>`;
+  `<div class="heading"><div><h1>${title}</h1><p>${desc}</p></div><div class="toolbar">${buttons}</div></div>` +
+  sampleNotice();
 const panelTitle = (title: string, action = '') => `<div class="row"><h2>${title}</h2>${action}</div>`;
 function home() {
   const { stats: s, summary: m, moderation: v, urgent } = overview;
@@ -249,7 +269,12 @@ function home() {
         'مروری بر گفت‌وگوها و موارد نیازمند بررسی در نمونه ذخیره‌شده انجمن.',
       ),
       canReview() || !overview.actor
-        ? jump('review', l('Start review', 'شروع بازبینی'), {}, 'btn primary')
+        ? jump(
+            'review',
+            staticHost() ? l('Try a review', 'بازبینی نمونه') : l('Start review', 'شروع بازبینی'),
+            {},
+            'btn primary',
+          )
         : jump('content', tr('content'), {}, 'btn primary'),
     ) +
     `<div class="metrics">
@@ -266,7 +291,7 @@ function home() {
  </div>
  <section class="card brands">${panelTitle(l('Brand mentions', 'اشاره به برندها'), jump('ads', tr('ads')))}<div class="chips">${m.brands.map(([b, n]: Pair) => `<a class="chip" href="#content?brand=${encodeURIComponent(b)}">${esc(b)} <b>${num(n)}</b></a>`).join('')}</div></section>
  ${urgent.length ? `<section class="card">${panelTitle(l('Review next', 'اولویت‌های بازبینی'), jump('review', l('All pending', 'همه موارد')))}${urgent.map((r: Row) => `<a href="#review?id=${encodeURIComponent(r.id)}" class="urgent">${tag(tr(r.priority), r.priority)}<span dir="auto">${esc(r.title)}</span><small>${tr(r.reason)}</small>${dirIcon()}</a>`).join('')}</section>` : ''}
- <p class="foot">${staticHost() ? l('Public aggregate view only. Message text, search and review stay on the local workspace. No ads or moderation actions are sent to the forum.', 'فقط نمای تجمیعی عمومی. متن پیام، جست‌وجو و بازبینی روی فضای کاری محلی می‌مانند. هیچ تبلیغ یا تصمیم نظارتی به انجمن ارسال نمی‌شود.') : l('Local sample only. Contextual suggestions are provisional. No ads or moderation actions are sent to the forum.', 'فقط نمونه محلی نمایش داده می‌شود. هیچ تبلیغ یا تصمیم نظارتی به انجمن ارسال نمی‌شود.')}</p>`
+ <p class="foot">${staticHost() ? l('The demo runs in your browser. No ads or decisions are sent to the forum.', 'نسخه نمایشی در مرورگر شما اجرا می‌شود. هیچ تبلیغ یا تصمیمی به انجمن ارسال نمی‌شود.') : l('Local sample only. Contextual suggestions are provisional. No ads or moderation actions are sent to the forum.', 'فقط نمونه محلی نمایش داده می‌شود. هیچ تبلیغ یا تصمیم نظارتی به انجمن ارسال نمی‌شود.')}</p>`
   );
 }
 
@@ -274,7 +299,7 @@ const reasons = ['audit', 'keyword', 'concern', 'unclear', 'conflict', 'ordinary
 const levels = ['high', 'medium', 'low'];
 const opt = (keys: string[], val = '') =>
   keys.map((k) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(tr(k))}</option>`).join('');
-const pairs = (name: string) => overview.summary[name].map(([key]: Pair) => key);
+const pairs = (name: string) => (overview.sample || overview).summary[name].map(([key]: Pair) => key);
 const url = (params: Row) => `#${page}?${esc(new URLSearchParams(params).toString())}`;
 const href = (patch: Row) => url({ ...filter, id: '', page: '', ...patch });
 function filters() {
@@ -290,7 +315,11 @@ function filters() {
    review
      ? pick('status', l('Review status', 'وضعیت بررسی'), ['pending', 'reviewed', 'all'], false) +
        pick('priority', l('Priority', 'اولویت'), levels) +
-       pick('reason', l('Assessment', 'ارزیابی'), reasons) +
+       pick(
+         'reason',
+         l('Assessment', 'ارزیابی'),
+         staticHost() ? ['concern', 'ordinary', 'unclear'] : reasons,
+       ) +
        field('term', l('Matched term', 'واژه یافت‌شده'), l('Exact term', 'عین واژه'))
      : pick('topic', l('Theme', 'موضوع'), pairs('topics')) +
        field('brand', l('Brand', 'برند'), l('Any brand', 'نام برند'), 'list="brands"') +
@@ -303,7 +332,7 @@ function filters() {
          'unknown',
        ])
  }
- ${pick('kind', l('Source', 'نوع محتوا'), review ? ['topic', 'reply', 'excerpt'] : ['topic', 'reply'])}
+ ${pick('kind', l('Source', 'نوع محتوا'), review && !staticHost() ? ['topic', 'reply', 'excerpt'] : ['topic', 'reply'])}
  <div class="toolbar"><button class="btn primary">${icon('Search')}${l('Apply', 'اعمال')}</button><a class="btn quiet" href="#${page}">${l('Reset', 'پاک کردن')}</a></div>
  <datalist id="brands">${pairs('brands')
    .map((b: string) => `<option value="${esc(b)}"></option>`)
@@ -325,7 +354,7 @@ function insights() {
   return `<details class="card insights"><summary>${icon('ChartColumn')}${l('Themes, clusters and opinions', 'موضوع‌ها، خوشه‌ها و نظرها')}<span>${l('View breakdown', 'نمایش جزئیات')}</span></summary>
  <div class="insight-grid">
  ${strip('topic', l('Themes', 'موضوع‌ها'), data.topics)}${strip('need', l('Estimated purpose', 'نوع مشارکت احتمالی'), data.needs)}
- ${strip('brand', l('Brand mentions', 'برندها'), data.brands)}${strip('opinion', l('GPT-4.1 opinions per brand mention', 'نظر درباره هر برند به تشخیص GPT-4.1'), data.opinions)}
+ ${strip('brand', l('Brand mentions', 'برندها'), data.brands)}${strip('opinion', staticHost() ? tr('sampleOpinion') : l('GPT-4.1 opinions per brand mention', 'نظر درباره هر برند به تشخیص GPT-4.1'), data.opinions)}
  ${
    data.clusters.length
      ? `<div class="groups clusters"><b>${l('Related discussions', 'گفت‌وگوهای مشابه')}</b><p class="sub">${l('Text clusters named by GPT-4.1 on a smaller discovery sample. Groups may overlap.', 'خوشه‌های متن از نمونه کوچک‌تر اکتشافی با نام‌گذاری GPT-4.1. ممکن است اعضای مشترک داشته باشند.')}</p>
@@ -357,6 +386,7 @@ function highlighted(str: string, r: Row) {
     .map((v, i) => (i % 2 ? `<mark>${esc(v)}</mark>` : esc(v)))
     .join('');
 }
+const sourceLabel = (r: Row) => (staticHost() ? `<bdi dir="ltr">${esc(r.id)}</bdi>` : date(r.captured));
 function list() {
   const pages = Math.ceil(data.total / 12),
     p = data.page;
@@ -368,7 +398,7 @@ function list() {
      (
        r: Row,
      ) => `<button type="button" class="item" data-action="pick" data-id="${esc(r.id)}" aria-pressed="${selected === r.id}">
- <span class="row"><small>${tr(r.kind)} · ${date(r.captured)}</small>${page === 'review' ? tag(tr(r.priority), r.priority) : r.topics.length ? tag(tr(r.topics[0]), 'violet') : ''}</span>
+ <span class="row"><small>${tr(r.kind)} · ${sourceLabel(r)}</small>${page === 'review' ? tag(tr(r.priority), r.priority) : r.topics.length ? tag(tr(r.topics[0]), 'violet') : ''}</span>
  <b dir="auto">${highlighted(r.title || tr(r.kind), r)}</b><span dir="auto" class="snippet">${highlighted(r.text.slice(0, 210), r)}</span>
  ${page === 'review' ? `<span class="item-info">${tr(r.reason)} ${r.feedback ? tag(tr(r.feedback.decision), 'green') : ''}</span>` : ''}</button>`,
    )
@@ -376,6 +406,8 @@ function list() {
 }
 const names = (keys: string[]) => keys.map((k) => esc(tr(k))).join(l(', ', '، '));
 function rationale(r: Row) {
+  if (r.explanation)
+    return `<div class="reason"><b>${icon('ShieldAlert')}${tr(r.reason)}</b><p>${esc(r.explanation[fa ? 1 : 0])}</p></div>`;
   const text: Record<string, string> = {
     audit: l(
       'A separate GPT-4.1 check suggested review. The original scan did not flag this message. Read the surrounding discussion and decide whether the concern is supported.',
@@ -423,6 +455,7 @@ function detail(r: Row) {
   const matches = [...r.matches, ...(r.flag ? [r.flag] : [])];
   const chips = [...new Set(matches.map((m) => tag(m.term + ' · ' + tr(m.category), 'amber')))].join('');
   const facts =
+    (r.placement ? row(l('Possible placement', 'پیشنهاد جایگاه'), esc(r.placement[fa ? 1 : 0])) : '') +
     (review ? '' : row(l('Matched terms', 'واژه‌های یافت‌شده'), chips)) +
     row(l('Earlier risk', 'خطر ارزیابی قبلی'), review && r.risk ? tr(r.risk) : '') +
     (review ? '' : row(l('Earlier labels', 'برچسب‌های قبلی'), names(r.prior))) +
@@ -440,22 +473,22 @@ function detail(r: Row) {
       : '') +
     row(l('Purpose estimate', 'نوع مشارکت احتمالی'), r.kind === 'excerpt' ? '' : tr(r.need)) +
     row(
-      l('Brand · GPT-4.1', 'برند · GPT-4.1'),
+      staticHost() ? tr('sampleOpinion') : l('Brand · GPT-4.1', 'برند · GPT-4.1'),
       r.brands.map((b: string) => tag(b + ' · ' + tr(r.opinions[b] || 'unknown'), 'violet')).join(''),
     ) +
     row(
       l('Exclusion screen', 'غربال موضوعی'),
       r.eligibility ? tr(r.eligibility) : page === 'ads' ? l('Unassessed', 'ارزیابی نشده') : '',
     );
-  return `<div class="row"><small>${tr(r.kind)} · ${date(r.captured)} · #${esc(r.sourcePage)}</small>
- <a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${l('Original', 'منبع اصلی')} ${icon('ExternalLink')}</a></div>
+  return `<div class="row"><small>${tr(r.kind)} · ${sourceLabel(r)}${staticHost() ? '' : ' · #' + esc(r.sourcePage)}</small>
+ ${staticHost() ? tag(l('Sample', 'نمونه'), 'violet') : `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${l('Original', 'منبع اصلی')} ${icon('ExternalLink')}</a>`}</div>
  <h2 dir="auto">${highlighted(r.title, r)}</h2>
  ${body ? `<div class="message" dir="auto" tabindex="0">${highlighted(body, r)}</div>` : ''}
  ${review ? rationale(r) : ''}
  ${review && r.originalOnly ? `<p class="audit-note">${icon('Info')}${l('The separate GPT-4.1 check found no clear concern. Compare that reading with the original referral above.', 'مدل GPT-4.1 در بررسی جداگانه نشانه روشنی از مشکل پیدا نکرد. این برداشت را با دلیل ارجاع اولیه مقایسه کنید.')}</p>` : ''}
  ${
    review
-     ? `<dl>${row(l('Matched terms', 'واژه‌های یافت‌شده'), chips)}${row(l('GPT-4.1 context', 'ارزیابی GPT-4.1'), r.auditSignal ? esc(tr(r.auditSignal)) : r.assessment ? esc(tr(r.assessment)) : r.flag ? tr(r.reason) : '')}${row(l('Earlier labels', 'برچسب‌های قبلی'), names(r.prior))}</dl>
+     ? `<dl>${row(l('Matched terms', 'واژه‌های یافت‌شده'), chips || (staticHost() ? tr('none') : ''))}${row(l('GPT-4.1 context', 'ارزیابی GPT-4.1'), r.auditSignal ? esc(tr(r.auditSignal)) : r.assessment ? esc(tr(r.assessment)) : r.flag ? tr(r.reason) : '')}${row(l('Earlier labels', 'برچسب‌های قبلی'), names(r.prior))}</dl>
  ${!r.flag ? `<details class="evidence"><summary>${icon('Info')}${l('Risk & topic details', 'خطر قبلی و جزئیات موضوع')}</summary><dl>${facts}</dl></details>` : ''}`
      : `<dl>${facts}</dl>`
  }
@@ -466,7 +499,7 @@ function detail(r: Row) {
  <label>${l('Do you agree with the assessment?', 'آیا با این ارزیابی موافقید؟')}<textarea name="notes" maxlength="500" rows="1" dir="auto" placeholder="${l('Optional feedback · no personal information', 'یادداشت اختیاری، بدون اطلاعات شخصی')}"></textarea></label>
  <div class="toolbar"><button class="btn accept" value="approve">${icon('Check')}${l('Agree', 'تأیید ارزیابی')}</button><button class="btn reject" value="reject">${icon('X')}${l('Disagree', 'رد ارزیابی')}</button>
  ${act('history', l('History', 'سوابق'), 'Clock', 'quiet')}</div>
- <small>${l('Saves local feedback only. No post is changed.', 'فقط نظر شما ذخیره می‌شود. هیچ پستی تغییر نمی‌کند.')}</small></form>`
+ <small>${staticHost() ? l('Feedback stays in this tab until reload.', 'بازخورد فقط تا بارگذاری مجدد در این برگه می‌ماند.') : l('Saves local feedback only. No post is changed.', 'فقط نظر شما ذخیره می‌شود. هیچ پستی تغییر نمی‌کند.')}</small></form>`
  }
  <div class="toolbar back">${act('prev', l('Previous', 'قبلی'), '', 'quiet', data.items[0].id === selected ? 'disabled' : '')}${act('next', l('Next', 'بعدی'), '', 'quiet', data.items.at(-1).id === selected ? 'disabled' : '')}</div>`;
 }
@@ -499,14 +532,22 @@ function screeningTabs() {
 function workspace() {
   const review = page === 'review',
     ads = page === 'ads',
-    m = overview.moderation;
+    m = (overview.sample || overview).moderation;
   const narrowed = ['q', 'priority', 'term', 'reason', 'kind'].some((k) => filter[k]);
   const controls = review
     ? `<details class="refine" ${narrowed ? 'open' : ''}><summary>${icon('SlidersHorizontal')}${l('Filter queue', 'فیلتر صف')}</summary>${filters()}</details>`
     : filters();
   const exportable = filter.q?.trim() || filter.topic || filter.brand?.trim();
   const btn = ads
-    ? `<a class="btn primary ${!exportable || !data.total ? 'disabled' : ''}" href="./api/desk/ads/export?${esc(new URLSearchParams(filter).toString())}">${icon('Download')}${l('Export JSON', 'دریافت JSON')}</a>`
+    ? staticHost()
+      ? act(
+          'export-samples',
+          l('Export JSON', 'دریافت JSON'),
+          'Download',
+          'primary',
+          data.total ? '' : 'disabled',
+        )
+      : `<a class="btn primary ${!exportable || !data.total ? 'disabled' : ''}" href="./api/desk/ads/export?${esc(new URLSearchParams(filter).toString())}">${icon('Download')}${l('Export JSON', 'دریافت JSON')}</a>`
     : review
       ? act('scan', l('Scan again', 'پویش مجدد'), 'ScanLine', 'primary')
       : '';
@@ -516,10 +557,15 @@ function workspace() {
         'تطبیق واژه به معنی تخلف نیست. کاربرد آن را در متن بررسی کنید.',
       )
     : ads
-      ? l(
-          'Select a theme, keyword or brand to export provisional contexts. Ad delivery is disabled.',
-          'برای دریافت فهرست اولیه، موضوع، عبارت یا برند را انتخاب کنید. ارسال تبلیغات غیرفعال است.',
-        )
+      ? staticHost()
+        ? l(
+            'Export matching examples as JSON. Each placement requires review.',
+            'نمونه‌های مطابق را به صورت JSON دریافت کنید. هر جایگاه نیاز به بازبینی دارد.',
+          )
+        : l(
+            'Select a theme, keyword or brand to export provisional contexts. Ad delivery is disabled.',
+            'برای دریافت فهرست اولیه، موضوع، عبارت یا برند را انتخاب کنید. ارسال تبلیغات غیرفعال است.',
+          )
       : l(
           'Find messages and explore related discussions, needs and brand opinions.',
           'پیام‌ها، گفت‌وگوهای مرتبط، نیازها و نظرها درباره برندها را پیدا کنید.',
@@ -539,7 +585,7 @@ function workspace() {
           .join('')}</div>`
       : '') +
     controls +
-    (!review && filter.topic && !filter.thread && !filter.q && data.total
+    (!staticHost() && !review && filter.topic && !filter.thread && !filter.q && data.total
       ? `<div class="order-row"><b>${l('Result ranking', 'ترتیب نتایج')}</b>${orderControls(filter.order || 'balanced')}</div>`
       : '') +
     (ads ? screeningTabs() : '') +
@@ -564,10 +610,15 @@ function library() {
   return (
     heading(
       tr(page),
-      l(
-        'Edits rescan the stored sample immediately. Archived flags keep their original terms.',
-        'با هر تغییر نمونه ذخیره‌شده دوباره بررسی می‌شود. گزارش‌های بایگانی واژه اصلی خود را حفظ می‌کنند.',
-      ),
+      staticHost()
+        ? l(
+            'Edits rescan all 20 cases and update the evaluation.',
+            'هر تغییر، ۲۰ نمونه را دوباره بررسی و ارزیابی را به‌روز می‌کند.',
+          )
+        : l(
+            'Edits rescan the stored sample immediately. Archived flags keep their original terms.',
+            'با هر تغییر نمونه ذخیره‌شده دوباره بررسی می‌شود. گزارش‌های بایگانی واژه اصلی خود را حفظ می‌کنند.',
+          ),
       act('add', l('Add keyword', 'افزودن واژه'), 'Plus', 'primary'),
     ) +
     `<section class="card library"><div class="row"><b>${num(rows.length)} ${l('terms', 'واژه')} · ${num(data.summary.matched)} ${l('matching messages overall', 'پیام دارای تطبیق در کل')}</b>
@@ -660,10 +711,11 @@ async function render(keep = false) {
     const fresh = await api('overview');
     if (version !== serial) return;
     overview = fresh;
-    const blocked = page !== 'overview' && !overview.actor;
+    const blocked = !staticHost() && page !== 'overview' && !overview.actor;
     const denied =
-      (page === 'keywords' && overview.actor?.role !== 'admin') ||
-      (['quality', 'review'].includes(page) && !canReview());
+      !staticHost() &&
+      ((page === 'keywords' && overview.actor?.role !== 'admin') ||
+        (['quality', 'review'].includes(page) && !canReview()));
     const result =
       blocked || denied || page === 'overview' || page === 'quality'
         ? {}
@@ -675,18 +727,7 @@ async function render(keep = false) {
     if (!active()) selected = page === 'keywords' ? '' : data.items?.[0]?.id || '';
     work.innerHTML =
       blocked || denied
-        ? `<section class="card empty">${icon('LockKeyhole')}<h2>${
-            staticHost()
-              ? l('Local workspace required', 'فضای کاری محلی لازم است')
-              : tr(blocked ? 'signin' : 'denied')
-          }</h2><p>${
-            staticHost()
-              ? l(
-                  'Message search, advertising review and moderation stay on the local server. This public page shows aggregate counts only.',
-                  'جست‌وجوی پیام، بازبینی تبلیغ و نظارت روی سرور محلی می‌مانند. این صفحه عمومی فقط شمارش‌های تجمیعی را نشان می‌دهد.',
-                )
-              : ''
-          }</p>${blocked ? act('login', staticHost() ? l('Local workspace', 'فضای کاری محلی') : l('Sign in', 'ورود'), '', 'primary') : ''}${jump('overview', tr('overview'))}</section>`
+        ? `<section class="card empty">${icon('LockKeyhole')}<h2>${tr(blocked ? 'signin' : 'denied')}</h2>${blocked ? act('login', l('Sign in', 'ورود'), '', 'primary') : ''}${jump('overview', tr('overview'))}</section>`
         : page === 'overview'
           ? home()
           : page === 'quality'
@@ -694,7 +735,7 @@ async function render(keep = false) {
             : page === 'keywords'
               ? library()
               : workspace();
-    if (blocked && !staticHost()) login();
+    if (blocked) login();
     if (!keep) window.scrollTo(0, 0);
     if (active() && page !== 'keywords' && selected !== data.items[0].id)
       document.querySelector('.item[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
@@ -719,6 +760,25 @@ document.addEventListener('click', async (e) => {
   const { action, id } = target.dataset;
   try {
     switch (action) {
+      case 'reset-demo': {
+        if (!staticHost()) return;
+        const { Samples } = await import('./samples.js');
+        samples = new Samples();
+        go('#' + page);
+        toast(l('Demo reset.', 'نمونه‌ها بازنشانی شدند.'));
+        break;
+      }
+      case 'export-samples': {
+        if (!staticHost() || page !== 'ads') return;
+        const { exportSamples } = await import('./samples.js');
+        const blob = new Blob([JSON.stringify(exportSamples(filter), null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'sample-ad-contexts.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        break;
+      }
       case 'lang':
         fa = !fa;
         localStorage.setItem(storage, fa ? 'fa' : 'en');
@@ -873,7 +933,41 @@ window.addEventListener('hashchange', () => void render());
 void render();
 export {};
 
+function sampleQuality() {
+  const rows: Row[] = overview.sample.checks;
+  const n = (reason: string, match: boolean) =>
+    rows.filter((r) => r.reason === reason && r.matched === match).length;
+  const stats = [
+    [l('Concern with a match', 'نگران‌کننده با تطبیق'), n('concern', true), 'green'],
+    [l('Benign with a match', 'عادی با تطبیق'), n('ordinary', true), 'amber'],
+    [l('Concern missed', 'نگران‌کننده بدون تطبیق'), n('concern', false), 'amber'],
+    [l('Benign without a match', 'عادی بدون تطبیق'), n('ordinary', false), 'green'],
+    [tr('unclear'), n('unclear', true) + n('unclear', false), 'violet'],
+  ] as const;
+  return (
+    heading(
+      tr('quality'),
+      l(
+        'Compare keyword hits with the written assessments for 20 fictional cases.',
+        'تطبیق واژه را با ارزیابی نوشته‌شده برای ۲۰ نمونه ساختگی مقایسه کنید.',
+      ),
+      jump('keywords', tr('keywords'), {}, 'btn primary'),
+    ) +
+    `<div class="case-stats">${stats.map(([label, value, color]) => `<div class="card"><span class="tag ${color}">${num(value)}</span><b>${label}</b></div>`).join('')}</div>
+ <section class="card">${panelTitle(l('Case comparison', 'مقایسه نمونه‌ها'), jump('review', tr('review'), { status: 'all' }))}
+ <p class="sub">${l('Open a case to read the reasoning. Your decisions appear alongside the examples. These counts do not measure model accuracy.', 'برای خواندن دلیل ارزیابی روی هر مورد بزنید. نتیجه بازبینی شما کنار هر نمونه می‌آید. این آمار معیار دقت مدل نیست.')}</p>
+ ${rows
+   .map(
+     (r) => `<a class="case-row" href="#review?status=all&amp;id=${r.id}"><b dir="auto">${esc(r.title)}</b>
+ <span>${r.matched ? l('Keyword hit', 'واژه یافت شد') : l('No match', 'بدون تطبیق')}</span>
+ <span>${tag(tr(r.reason), r.reason === 'ordinary' ? 'green' : r.reason === 'unclear' ? 'violet' : 'amber')}</span>
+ <span>${tr(r.decision || 'pending')} ${dirIcon()}</span></a>`,
+   )
+   .join('')}</section>`
+  );
+}
 function quality() {
+  if (staticHost()) return sampleQuality();
   const stats = overview.evaluation;
   if (!stats)
     return `<section class="card empty">${icon('ChartColumn')}<h2>${l('No evaluation for this snapshot', 'برای این نسخه ارزیابی موجود نیست')}</h2>${jump('overview', tr('overview'))}</section>`;

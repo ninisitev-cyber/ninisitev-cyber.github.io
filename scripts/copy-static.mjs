@@ -33,7 +33,9 @@ const html = (await readFile('index.html', 'utf8'))
   .replace('/src/main.ts', './assets/main.js')
   .replace('./src/style.css', './assets/style.css');
 await writeFile('dist/management.html', html);
-await writeFile('dist/index.html', await readFile('public/desk.html', 'utf8'));
+// The private server serves desk.html directly. Only the static entry loads the sample workspace.
+const desk = await readFile('public/desk.html', 'utf8');
+await writeFile('dist/index.html', desk.replace('<html ', '<html data-samples '));
 await writeFile('dist/.nojekyll', '');
 // Ensure control page is present even if public copy already included it.
 try {
