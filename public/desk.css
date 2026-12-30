@@ -1607,6 +1607,25 @@ dialog::backdrop {
   }
 }
 
+.crawl-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  font-size: 13px;
+}
+.crawl-status:hover { border-color: var(--brand); }
+.crawl-status b { display: flex; align-items: center; gap: 8px; color: var(--brand); }
+.crawl-status .failed { color: #a74b16; }
+.crawl-status > svg { margin-inline-start: auto; color: var(--brand); }
+@media (max-width: 700px) {
+  .crawl-status { display: grid; grid-template-columns: 1fr 1fr; }
+  .crawl-status > svg { grid-area: 1 / 2; }
+}
 .sample-note {
   display: flex;
   align-items: center;

@@ -1,66 +1,69 @@
 {
   "schemaVersion": 1,
-  "analyzedAt": "2026-12-28T06:21:22.900393+00:00",
+  "analyzedAt": "2026-12-30T15:44:07.746841+00:00",
   "source": "SQLite fast aggregates",
-  "databaseUpdatedAt": "2026-12-27T23:03:36.779389+00:00",
-  "pageCountAsOf": "2026-12-28T06:19:58.374626+00:00",
-  "discovered": 414483,
-  "inScope": 233722,
-  "successfulPages": 16767,
-  "topicPages": 59,
+  "databaseUpdatedAt": "2026-12-29T05:40:30.809920+00:00",
+  "pageCountAsOf": "2026-12-30T05:44:23.693391+00:00",
+  "discovered": 467794,
+  "inScope": 283340,
+  "skippedInScope": 51663,
+  "browserAudits": {
+    "completed": 13129
+  },
+  "successfulPages": 23578,
+  "topicPages": 121,
   "statuses": {
-    "completed": 20722,
-    "pending": 167879,
+    "completed": 27533,
+    "pending": 203720,
     "processing": 0,
-    "failed": 297,
-    "skipped": 225585,
+    "failed": 424,
+    "skipped": 236117,
     "blocked": 0
   },
-  "coveragePercent": 8.866088772130993,
+  "coveragePercent": 9.717300769393661,
   "pagination": {
-    "total": 4481,
-    "completed": 1535
+    "total": 4683,
+    "completed": 2386
   },
   "run": {
-    "id": "6d330b3b-7909-41ab-b403-16db8c6e1f1c",
-    "status": "incomplete",
-    "startedAt": "2026-12-27T23:03:29.634893+00:00",
-    "endedAt": "2026-12-27T23:03:37.146153+00:00",
-    "lastRequestAt": "2026-12-27T23:03:36.779389+00:00",
+    "status": "interrupted",
+    "startedAt": "2026-12-29T05:21:52.449151+00:00",
+    "endedAt": "2026-12-30T05:34:31.898701+00:00",
+    "lastRequestAt": "2026-12-29T05:40:30.809920+00:00",
     "requestRecentlyObserved": false
   },
-  "adsSkipped": 8,
+  "adsSkipped": 20,
   "topics": {
-    "topics_discovered": 40443,
-    "topics_with_first_ten_pages": 59,
-    "shorter_topics_complete": 1045,
-    "topics_pending": 39339,
+    "topics_discovered": 43066,
+    "topics_with_first_ten_pages": 121,
+    "shorter_topics_complete": 1850,
+    "topics_pending": 41096,
     "topic_page_goal": 10
   },
-  "topicsUpdatedAt": "2026-12-28T06:16:28.871771+00:00",
+  "topicsUpdatedAt": "2026-12-30T05:38:15.834524+00:00",
   "history": [],
   "failures": [
     {
       "reason": "HTTP 410",
-      "count": 293
+      "count": 423
     },
     {
-      "reason": "HTTP 400",
-      "count": 3
-    },
-    {
-      "reason": "NetworkFailure: redirect chain exceeds ten hops",
+      "reason": "NetworkFailure: redirect cycle",
       "count": 1
     }
   ],
   "exclusions": [
     {
       "reason": "out of scope: external host",
-      "count": 180757
+      "count": 184439
     },
     {
       "reason": "excluded member profile",
-      "count": 32027
+      "count": 35254
+    },
+    {
+      "reason": "excluded state-changing or interaction route",
+      "count": 3436
     },
     {
       "reason": "pagination limit 3: logical page 4",
@@ -72,7 +75,7 @@
     },
     {
       "reason": "pagination limit 3: logical page 6",
-      "count": 1494
+      "count": 1495
     },
     {
       "reason": "pagination limit 3: logical page 7",
@@ -81,11 +84,26 @@
     {
       "reason": "pagination limit 3: logical page 8",
       "count": 1349
-    },
-    {
-      "reason": "pagination limit 3: logical page 9",
-      "count": 1298
     }
   ],
-  "complete": false
+  "complete": false,
+  "failureAudit": {
+    "evidence": {
+      "directGone": 407,
+      "redirectGone": 16,
+      "selfRedirect": 1
+    },
+    "total": 424,
+    "reviewed": 424,
+    "retryable": 0,
+    "outcomes": {
+      "HTTP 410": 423,
+      "redirectCycle": 1
+    },
+    "checkedThrough": "2026-12-30T15:30:54.361976+00:00",
+    "failedReplyLinks": 234,
+    "archivedReplyLinks": 174,
+    "indexedReplies": 173
+  },
+  "storedResponses": 27541
 }

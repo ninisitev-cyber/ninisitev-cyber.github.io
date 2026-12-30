@@ -1,64 +1,156 @@
 {
   "actor": null,
-  "built": "2026-12-28T13:19:07.306894+00:00",
+  "built": "2026-12-30T05:31:12.856584+00:00",
   "stats": {
-    "pages": 955,
+    "pages": 1642,
     "frozen": 1600,
     "assessed": 684,
-    "branded": 39,
+    "branded": 66,
     "flags": 200,
-    "messages": 7108,
-    "threads": 360
+    "messages": 10497,
+    "threads": 562
   },
   "summary": {
-    "total": 7108,
-    "threads": 360,
+    "total": 10497,
+    "threads": 562,
     "topics": [
-      ["parenting", 764],
-      ["health", 559],
-      ["education", 475],
-      ["shopping", 307],
-      ["beauty", 240],
-      ["finance", 196],
-      ["pregnancy", 193],
-      ["food", 176],
-      ["technology", 152],
-      ["travel", 69],
-      ["home", 13]
+      [
+        "parenting",
+        1023
+      ],
+      [
+        "education",
+        783
+      ],
+      [
+        "health",
+        763
+      ],
+      [
+        "shopping",
+        374
+      ],
+      [
+        "finance",
+        356
+      ],
+      [
+        "beauty",
+        296
+      ],
+      [
+        "food",
+        264
+      ],
+      [
+        "pregnancy",
+        221
+      ],
+      [
+        "technology",
+        199
+      ],
+      [
+        "travel",
+        179
+      ],
+      [
+        "home",
+        35
+      ]
     ],
     "needs": [
-      ["discussion", 5745],
-      ["question", 931],
-      ["experience", 222],
-      ["purchase", 151],
-      ["advice", 59]
+      [
+        "discussion",
+        8422
+      ],
+      [
+        "question",
+        1427
+      ],
+      [
+        "experience",
+        354
+      ],
+      [
+        "purchase",
+        210
+      ],
+      [
+        "advice",
+        84
+      ]
     ],
     "brands": [
-      ["شیائومی", 11],
-      ["سامسونگ", 8],
-      ["آیفون", 7],
-      ["اسنپ", 6],
-      ["دیجی کالا", 5],
-      ["ماک", 3],
-      ["سریتا", 2],
-      ["لافارر", 1]
+      [
+        "شیائومی",
+        20
+      ],
+      [
+        "سامسونگ",
+        17
+      ],
+      [
+        "اسنپ",
+        14
+      ],
+      [
+        "آیفون",
+        10
+      ],
+      [
+        "دیجی کالا",
+        5
+      ],
+      [
+        "ماک",
+        5
+      ],
+      [
+        "سریتا",
+        2
+      ],
+      [
+        "لافارر",
+        1
+      ]
     ],
     "opinions": [
-      ["neutral", 24],
-      ["positive", 12],
-      ["negative", 6],
-      ["mixed", 1]
+      [
+        "neutral",
+        39
+      ],
+      [
+        "positive",
+        22
+      ],
+      [
+        "negative",
+        12
+      ],
+      [
+        "mixed",
+        1
+      ]
     ]
   },
   "moderation": {
-    "total": 1318,
-    "pending": 1318,
-    "high": 10,
+    "total": 1332,
+    "pending": 1332,
+    "high": 14,
     "reviewed": 0,
     "terms": 112,
-    "matched": 23
+    "matched": 30
   },
   "evaluation": null,
-  "contexts": 2329,
-  "urgent": []
+  "contexts": 3379,
+  "urgent": [],
+  "archivedReplies": 173,
+  "crawl": {
+    "pages": 23578,
+    "failed": 424,
+    "audited": 13129,
+    "checked": "2026-12-30T15:30:54.361976+00:00",
+    "archived": 174
+  }
 }

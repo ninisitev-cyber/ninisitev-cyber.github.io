@@ -31,6 +31,7 @@ const dictionary: Record<string, [string, string]> = {
   diverse: ['More discussions', 'تنوع گفت‌وگو'],
   relevance: ['Best matches', 'نزدیک‌ترین نتایج'],
   audit: ['Model referral', 'ارجاع مدل'],
+  priorAudit: ['Earlier model referral', 'ارجاع پیشین مدل'],
   abuse: ['Possible abuse', 'احتمال آزار'],
   danger: ['Possible violence or danger', 'احتمال خشونت یا خطر'],
   sexual_safety: ['Sexual safety concern', 'نیاز به بررسی ایمنی جنسی'],
@@ -241,6 +242,17 @@ const heading = (title: string, desc: string, buttons = '') =>
   `<div class="heading"><div><h1>${title}</h1><p>${desc}</p></div><div class="toolbar">${buttons}</div></div>` +
   sampleNotice();
 const panelTitle = (title: string, action = '') => `<div class="row"><h2>${title}</h2>${action}</div>`;
+function crawlStatus() {
+  const c = overview.crawl;
+  if (!staticHost() || !c) return '';
+  return `<a class="crawl-status" href="./crawl.html?view=published#failure-audit">
+    <b>${icon('Activity')}${l('Crawl audit','بررسی خزش')}</b>
+    <span>${num(c.pages)} ${l('successful pages','صفحه موفق')}</span>
+    <span>${num(c.audited)} ${l('browser checks','بررسی مرورگر')}</span>
+    <span class="failed">${num(c.failed)} ${l('failed URLs','نشانی ناموفق')}</span>
+    <span>${num(c.archived)} ${l('reply links matched in archive','پاسخ پیدا شده در بایگانی')}</span>
+    ${dirIcon()}</a>`;
+}
 function home() {
   const { stats: s, summary: m, moderation: v, urgent } = overview;
   const kpi = (title: string, value: number, iconName: string, hint: string, theme: string, link: Page) =>
@@ -282,6 +294,7 @@ function home() {
  ${kpi(l('Discussions', 'گفت‌وگوها'), s.threads, 'Layers', num(m.topics.length) + ' ' + l('searchable themes', 'موضوع قابل جست‌وجو'), 'blue', 'content')}
  ${kpi(l('Ad candidates', 'فرصت‌های تبلیغاتی'), overview.contexts, 'Megaphone', l('For contextual review', 'برای بررسی تناسب موضوعی'), 'green', 'ads')}
  ${kpi(l('Pending review', 'در انتظار بازبینی'), v.pending, 'ShieldAlert', num(v.high) + ' ' + l('high priority', 'مورد با اولویت زیاد'), 'amber', canReview() || !overview.actor ? 'review' : 'content')}</div>
+ ${crawlStatus()}
  <div class="charts">
  <section class="card">${panelTitle(l('Top discussion themes', 'موضوع‌های پرگفت‌وگو'), jump('content', l('Explore', 'کاوش')))}
  <p class="sub">${l('Messages can match several themes.', 'هر پیام می‌تواند چند موضوع داشته باشد.')}</p><div class="bars">${bars}</div></section>
@@ -295,7 +308,7 @@ function home() {
   );
 }
 
-const reasons = ['audit', 'keyword', 'concern', 'unclear', 'conflict', 'ordinary', 'relevant', 'notRelevant'];
+const reasons = ['audit', 'priorAudit', 'keyword', 'concern', 'unclear', 'conflict', 'ordinary', 'relevant', 'notRelevant'];
 const levels = ['high', 'medium', 'low'];
 const opt = (keys: string[], val = '') =>
   keys.map((k) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(tr(k))}</option>`).join('');
@@ -337,7 +350,7 @@ function filters() {
  <datalist id="brands">${pairs('brands')
    .map((b: string) => `<option value="${esc(b)}"></option>`)
    .join('')}</datalist>
- ${['cluster', 'thread', 'screen', 'comparison', 'order']
+ ${['cluster', 'thread', 'screen', 'comparison', 'order', 'archive']
    .filter((k) => filter[k])
    .map((k) => `<input type="hidden" name="${k}" value="${esc(filter[k])}">`)
    .join('')}
@@ -409,6 +422,10 @@ function rationale(r: Row) {
   if (r.explanation)
     return `<div class="reason"><b>${icon('ShieldAlert')}${tr(r.reason)}</b><p>${esc(r.explanation[fa ? 1 : 0])}</p></div>`;
   const text: Record<string, string> = {
+    priorAudit: l(
+      'An earlier GPT-4.1 check referred this message. The text is unchanged. Review it in context.',
+      'مدل GPT-4.1 در ارزیابی قبلی این پیام را ارجاع داده است. متن تغییری نکرده است. آن را در زمینه گفت‌وگو بررسی کنید.',
+    ),
     audit: l(
       'A separate GPT-4.1 check suggested review. The original scan did not flag this message. Read the surrounding discussion and decide whether the concern is supported.',
       'در ارزیابی جداگانه، GPT-4.1 این پیام را برای بررسی پیشنهاد کرد. پویش اولیه آن را علامت نزده بود. با خواندن گفت‌وگو، درستی این برداشت را بسنجید.',
@@ -481,9 +498,10 @@ function detail(r: Row) {
       r.eligibility ? tr(r.eligibility) : page === 'ads' ? l('Unassessed', 'ارزیابی نشده') : '',
     );
   return `<div class="row"><small>${tr(r.kind)} · ${sourceLabel(r)}${staticHost() ? '' : ' · #' + esc(r.sourcePage)}</small>
- ${staticHost() ? tag(l('Sample', 'نمونه'), 'violet') : `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${l('Original', 'منبع اصلی')} ${icon('ExternalLink')}</a>`}</div>
+ ${staticHost() ? tag(l('Sample', 'نمونه'), 'violet') : `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${r.archivedReply?l('Discussion page','صفحه گفت‌وگو'):l('Original', 'منبع اصلی')} ${icon('ExternalLink')}</a>`}</div>
  <h2 dir="auto">${highlighted(r.title, r)}</h2>
  ${body ? `<div class="message" dir="auto" tabindex="0">${highlighted(body, r)}</div>` : ''}
+ ${r.archivedReply ? `<p class="audit-note">${icon('Info')}${l('The direct reply link returned HTTP 410. This saved copy is excluded from ad candidates.','پیوند مستقیم پاسخ خطای ۴۱۰ داد. این نسخه ذخیره‌شده از فهرست تبلیغات کنار گذاشته شده است.')}</p>` : ''}
  ${review ? rationale(r) : ''}
  ${review && r.originalOnly ? `<p class="audit-note">${icon('Info')}${l('The separate GPT-4.1 check found no clear concern. Compare that reading with the original referral above.', 'مدل GPT-4.1 در بررسی جداگانه نشانه روشنی از مشکل پیدا نکرد. این برداشت را با دلیل ارجاع اولیه مقایسه کنید.')}</p>` : ''}
  ${
@@ -572,6 +590,10 @@ function workspace() {
         );
   return (
     heading(tr(page), desc, btn) +
+    (page === 'content' && overview.archivedReplies
+      ? `<div class="chips tabs"><a class="chip ${!filter.archive?'chosen':''}" href="${href({archive:''})}">${tr('all')}</a>
+      <a class="chip ${filter.archive?'chosen':''}" href="${href({archive:'1'})}">${l('Archived replies with failed links','پاسخ‌های بایگانی با پیوند نامعتبر')} <b>${num(overview.archivedReplies)}</b></a></div>`
+      : '') +
     (review
       ? `<div class="chips tabs">${[
           ['pending', m.pending],

@@ -4,6 +4,22 @@ import { readFileSync } from 'node:fs';
 import { Samples, exportSamples } from '../dist/assets/samples.js';
 
 const overview = JSON.parse(readFileSync('dist/data/desk-overview.json', 'utf8'));
+test('public counts reconcile with the crawl, rechecks and private archive coverage', () => {
+  const crawl = JSON.parse(readFileSync('dist/data/crawl-review.json', 'utf8'));
+  const { statuses, discovered, inScope, skippedInScope, failureAudit: audit } = crawl;
+  assert.equal(Object.values(statuses).reduce((a,b) => a+b, 0), discovered);
+  assert.equal(discovered - statuses.skipped + skippedInScope, inScope);
+  assert.equal(audit.reviewed, statuses.failed);
+  assert.equal(Object.values(audit.outcomes).reduce((a,b) => a+b, 0), audit.reviewed);
+  assert.equal(Object.values(audit.evidence).reduce((a,b) => a+b, 0), audit.total);
+  assert.ok(audit.indexedReplies <= audit.archivedReplyLinks && audit.archivedReplyLinks <= audit.failedReplyLinks);
+  assert.equal(overview.archivedReplies, audit.indexedReplies);
+  assert.equal(overview.crawl.failed, statuses.failed);
+  assert.equal(overview.crawl.pages, crawl.successfulPages);
+  assert.equal(overview.crawl.audited, crawl.browserAudits.completed);
+  assert.equal(overview.stats.messages, overview.summary.total);
+  assert.doesNotMatch(JSON.stringify([overview,crawl]), /"login"|"text"|"notes"|"feedback"|https?:\/\//);
+});
 const all = (samples, route) => [1, 2].flatMap((page) => samples.request(route + '?page=' + page).items);
 
 test('the Pages entry uses examples and the local login entry stays separate', () => {

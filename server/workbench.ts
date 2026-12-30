@@ -42,12 +42,16 @@ if (
 )
   throw Error('Invalid local accounts');
 const analysis = path.join(root, 'runs/metis-review-v2');
+const indexFile = process.env.WORKBENCH_INDEX || path.join(data, 'workbench.sqlite');
 const index = new ContentIndex(
-  process.env.WORKBENCH_INDEX || path.join(data, 'workbench.sqlite'),
+  indexFile,
   path.join(analysis, 'brand_opinions.jsonl'),
   path.join(analysis, 'discussion_groups.jsonl'),
 );
-const evaluation = index.attachEvaluation(path.join(root, 'runs/workbench-evaluation-v1/workspace.json'));
+const sidecar = indexFile + '.evaluation.json';
+const evaluation = index.attachEvaluation(
+  existsSync(sidecar) ? sidecar : path.join(root, 'runs/workbench-evaluation-v1/workspace.json'),
+);
 const review = new Moderation(
   index,
   process.env.WORKBENCH_STATE || path.join(data, 'workbench-state.sqlite'),
@@ -56,6 +60,7 @@ const review = new Moderation(
 );
 const ads = new Advertising(index);
 const { groups: omittedGroups, ...aggregate } = index.summary(index.docs);
+const archivedReplies = index.docs.filter((r) => r.archivedReply).length;
 const sessions = new Map<string, { actor: Actor; expires: number }>();
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -163,6 +168,7 @@ http
           actor,
           built: index.built,
           stats: index.stats,
+          archivedReplies,
           summary: aggregate,
           moderation: review.summary(),
           evaluation: canReview ? evaluation : null,

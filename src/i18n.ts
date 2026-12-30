@@ -358,7 +358,7 @@ const dict = {
   remaining: { en: 'Remaining queue', fa: 'باقیمانده در صف' },
   pendingProcessing: { en: 'Pending + processing', fa: 'در انتظار + در حال پردازش' },
   urlStatus: { en: 'URL queue breakdown', fa: 'تفکیک وضعیت صف نشانی‌ها' },
-  statusTotalsMatch: { en: 'In-scope excludes skipped external/ad URLs. Bars use total discovered URLs.', fa: 'درون محدوده، نشانی‌های کنارگذاشته را شامل نمی‌شود. نوارها بر مبنای کل نشانی‌های کشف‌شده هستند.' },
+  statusTotalsMatch: { en: 'Skipped URLs include both out-of-scope links and in-scope exclusions. Bars use all discovered URLs.', fa: 'نشانی‌های کنارگذاشته شامل موارد خارج از محدوده و موارد مستثنا در محدوده است. نوارها بر مبنای کل نشانی‌های کشف‌شده هستند.' },
   paginationProgress: { en: 'Pagination sequences', fa: 'پیشرفت دنباله‌های صفحه‌بندی' },
   paginationHelp: { en: 'Sequences are tracked up to the configured page cap or natural end.', fa: 'دنباله‌های صفحه‌بندی تا سقف تنظیم‌شده یا انتهای تاپیک بررسی می‌شوند.' },
   of: { en: 'of', fa: 'از' },

@@ -7,7 +7,7 @@ type Counts = Record<string, number>;
 type Item = { reason: string | null; count: number };
 type Review = {
   schemaVersion: number; analyzedAt: string; databaseUpdatedAt: string; discovered: number; inScope: number;
-  successfulPages: number; statuses: Counts; coveragePercent: number;
+  successfulPages: number; statuses: Counts; coveragePercent: number; skippedInScope?: number;
   pagination: { total: number; completed: number };
   run: { status: string; startedAt: string | null; lastRequestAt: string | null; requestRecentlyObserved: boolean };
   topics: Counts | null; topicsUpdatedAt: string | null; history: { day: string; pages: number }[];
@@ -77,8 +77,10 @@ async function load(refresh = false) {
     }
     const data = await response.json() as Review;
     const statusSum = Object.values(data.statuses).reduce((a, b) => a + b, 0);
-    const inScopeFromStatuses = statusSum - (data.statuses.skipped || 0);
-    if (data.schemaVersion !== 1 || !Number.isFinite(data.inScope) || inScopeFromStatuses !== data.inScope) {
+    const active = statusSum - (data.statuses.skipped || 0);
+    if (data.schemaVersion !== 1 || !Number.isSafeInteger(data.inScope) || statusSum !== data.discovered ||
+        data.inScope < active || data.inScope > statusSum ||
+        (data.skippedInScope !== undefined && active + data.skippedInScope !== data.inScope)) {
       throw new Error(t('reportInvalid', lang));
     }
     render(data);

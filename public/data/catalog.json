@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T14:28:20.193210+00:00",
+  "generatedAt": "2026-12-30T15:44:08.531924+00:00",
   "productionReady": false,
   "humanVerifiedAccuracy": null,
   "adsEnabled": false,
@@ -13,38 +13,50 @@
       "href": "./crawl-review.html",
       "file": "crawl-review.json",
       "status": "published",
-      "noteEn": "Queue counts only. Fetch time is not publish time.",
-      "noteFa": "فقط شمارش صف. زمان دریافت خزش، زمان انتشار مطلب نیست.",
+      "noteEn": "Crawl queue and page totals by fetch date.",
+      "noteFa": "آمار صف و صفحه‌ها بر اساس زمان دریافت خزش.",
       "metrics": [
         {
           "id": "discovered",
           "labelEn": "Discovered URLs",
           "labelFa": "نشانی کشف‌شده",
-          "value": 414475
+          "value": 467794
         },
         {
           "id": "inScope",
           "labelEn": "In scope",
           "labelFa": "در محدوده",
-          "value": 220922
+          "value": 283340
         },
         {
           "id": "successfulPages",
           "labelEn": "Completed pages",
           "labelFa": "صفحهٔ کامل",
-          "value": 20718
+          "value": 23578
         },
         {
           "id": "pending",
           "labelEn": "Pending",
           "labelFa": "در انتظار",
-          "value": 199901
+          "value": 203720
+        },
+        {
+          "id": "failed",
+          "labelEn": "Failed URLs",
+          "labelFa": "نشانی‌های ناموفق",
+          "value": 424
+        },
+        {
+          "id": "browserAudits",
+          "labelEn": "Browser audits completed",
+          "labelFa": "بررسی‌های مرورگر انجام‌شده",
+          "value": 13129
         },
         {
           "id": "coveragePercent",
           "labelEn": "Coverage %",
           "labelFa": "درصد پوشش",
-          "value": 9.377970505427255
+          "value": 9.717300769393661
         }
       ]
     },
@@ -140,31 +152,31 @@
           "id": "eligible",
           "labelEn": "Eligible",
           "labelFa": "واجد",
-          "value": 1000
+          "value": 1276
         },
         {
           "id": "excluded",
           "labelEn": "Excluded",
           "labelFa": "حذف‌شده",
-          "value": 25
+          "value": 107
         },
         {
           "id": "reviewPending",
           "labelEn": "Review pending",
           "labelFa": "بازبینی مانده",
-          "value": 25
+          "value": 0
         },
         {
           "id": "cohereNoise",
           "labelEn": "Cohere HDBSCAN noise",
           "labelFa": "نویز بردار کوهیر",
-          "value": 0.9567
+          "value": null
         },
         {
           "id": "embedUsd",
           "labelEn": "Embed ceiling USD",
           "labelFa": "سقف بردار دلار",
-          "value": 7.5e-05
+          "value": null
         }
       ]
     },

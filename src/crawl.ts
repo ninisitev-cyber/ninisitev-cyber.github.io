@@ -14,6 +14,11 @@ type Crawl = {
   discovered: number;
   inScope: number;
   successfulPages: number;
+  browserAudits?: Counts;
+  failureAudit?: {
+    reviewed: number; retryable: number; checkedThrough: string; outcomes: Counts;
+    archivedReplyLinks: number; failedReplyLinks: number; indexedReplies: number;
+  };
   topicPages?: number;
   statuses: Counts;
   coveragePercent: number;
@@ -45,6 +50,7 @@ let busy = false;
 let scanMessage = '';
 
 const host = document.getElementById('crawl-app')!;
+const published = location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).get('view') === 'published';
 
 function renderReasonList(items: Item[] | undefined, emptyText: string, lang: Lang): string {
   if (!items || !items.length) return `<p class="card-sub">${escapeHtml(emptyText)}</p>`;
@@ -60,7 +66,7 @@ function render(lang: Lang = getLang()): void {
     lang,
     modeKind: localOnline ? 'online' : 'static',
     modeText: localOnline ? t('connectedLocal', lang) : t('staticSnapshot', lang),
-    extraToolbarHtml: `
+    extraToolbarHtml: published ? '' : `
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ink-soft);">
         <input type="checkbox" id="crawl-auto" ${autoRefresh ? 'checked' : ''} ${localOnline ? '' : 'disabled'} />
         <span>${escapeHtml(t('autoRefresh', lang))}</span>
@@ -79,6 +85,8 @@ function render(lang: Lang = getLang()): void {
   }
 
   const d = crawlData;
+  const audit = d.failureAudit;
+  const label = (en: string, fa: string) => escapeHtml(lang === 'fa' ? fa : en);
   const n = (v: number | undefined | null) => formatNumber(Number(v || 0), lang);
   const statuses = d.statuses || {};
   const remaining = (statuses.pending || 0) + (statuses.processing || 0);
@@ -157,6 +165,28 @@ function render(lang: Lang = getLang()): void {
       </article>
     </section>
 
+    ${audit ? `<section class="card" id="failure-audit" style="scroll-margin-top:100px">
+      <div class="card-head"><div>
+        <h2>${label('Live URL recheck', 'نتیجه بررسی دوباره نشانی‌ها')}</h2>
+        <p class="card-sub">${escapeHtml(formatWhen(audit.checkedThrough, lang))}</p>
+      </div>
+      <a class="btn btn-sm" href="./index.html">${label('Review workspace', 'فضای بازبینی')}</a></div>
+      <div class="two-col">
+        <ul class="kv-list">
+          <li><span>${label('Failed URLs rechecked', 'نشانی‌های ناموفق بررسی‌شده')}</span><strong>${n(audit.reviewed)}</strong></li>
+          <li><span>${label('Gone (HTTP 410)', 'حذف‌شده (HTTP 410)')}</span><strong>${n(audit.outcomes['HTTP 410'])}</strong></li>
+          <li><span>${label('Redirect loops', 'حلقه تغییر مسیر')}</span><strong>${n(audit.outcomes.redirectCycle)}</strong></li>
+          <li><span>${label('Eligible for automatic retry', 'مجاز برای تلاش مجدد خودکار')}</span><strong>${n(audit.retryable)}</strong></li>
+        </ul>
+        <ul class="kv-list">
+          <li><span>${label('Completed browser audits', 'بررسی‌های انجام‌شده مرورگر')}</span><strong>${n(d.browserAudits?.completed)}</strong></li>
+          <li><span>${label('Failed links to replies', 'پیوندهای ناموفق به پاسخ‌ها')}</span><strong>${n(audit.failedReplyLinks)}</strong></li>
+          <li><span>${label('Exact replies in archive', 'پاسخ‌های پیدا شده در بایگانی')}</span><strong>${n(audit.archivedReplyLinks)}</strong></li>
+          <li><span>${label('Available in private search', 'قابل جست‌وجو در نسخه خصوصی')}</span><strong>${n(audit.indexedReplies)}</strong></li>
+        </ul>
+      </div>
+      <p class="card-sub">${label('Archived matches use the same discussion and reply IDs. The live links remain failed. These replies are excluded from ad exports.', 'شناسه گفت‌وگو و پاسخ در بایگانی تطبیق داده شد. پیوندهای اصلی همچنان ناموفق‌اند. این پاسخ‌ها در خروجی تبلیغات نمی‌آیند.')}</p>
+    </section>` : ''}
     <div class="two-col">
       <section class="card">
         <div class="card-head">
@@ -297,8 +327,8 @@ async function loadCrawl(forceRefresh = false): Promise<void> {
   render(getLang());
   try {
     const endpoint = forceRefresh ? './api/control/refresh' : './api/control/status';
-    const res = await fetch(endpoint, forceRefresh ? { method: 'POST' } : { cache: 'no-store' });
-    if (res.ok) {
+    const res = published ? null : await fetch(endpoint, forceRefresh ? { method: 'POST' } : { cache: 'no-store' });
+    if (res?.ok) {
       const data = await res.json();
       localOnline = true;
       crawlData = data.crawl;
@@ -324,4 +354,6 @@ async function loadCrawl(forceRefresh = false): Promise<void> {
 
 bootI18n();
 onLangChange(lang => render(lang));
-void loadCrawl(false);
+void loadCrawl(false).then(() => {
+  if (location.hash === '#failure-audit') document.getElementById('failure-audit')?.scrollIntoView();
+});

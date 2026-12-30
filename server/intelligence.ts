@@ -23,6 +23,8 @@ type Entry = {
   prior: string[];
   assessment: string | null;
   auditSignal?: string;
+  earlierReferral?: boolean;
+  archivedReply?: boolean;
   originalOnly?: boolean;
   eligibility: string | null;
   concerns: string[];
@@ -211,6 +213,15 @@ export class ContentIndex {
       );
       doc.auditSignal = referral.category;
     }
+    // Keep unresolved referrals on the same text. Exclude these from this round's metrics.
+    for (const referral of report.earlier_referrals || []) {
+      const doc = this.byId.get(referral.id);
+      if (!doc || doc.kind === 'excerpt' || doc.auditSignal || doc.revision !== referral.revision)
+        continue;
+      check(categories.has(referral.category), 500, 'Invalid earlier referral');
+      doc.auditSignal = referral.category;
+      doc.earlierReferral = true;
+    }
     for (const record of report.queue_only || []) {
       const doc = this.byId.get(record.id);
       check(
@@ -219,6 +230,11 @@ export class ContentIndex {
         'Invalid comparison record',
       );
       doc.originalOnly = true;
+    }
+    for (const record of report.archived_replies || []) {
+      const doc = this.byId.get(record.id);
+      check(doc && doc.kind === 'reply' && doc.revision === record.revision, 500, 'Invalid archive reference');
+      doc.archivedReply = true;
     }
     // Keep source identifiers and row-level model judgments out of the report.
     return {
@@ -247,6 +263,7 @@ export class ContentIndex {
     const words = keyword.split(' ').filter(Boolean);
     const filters = rows.filter(
       (r) =>
+        (!q.archive || r.archivedReply) &&
         (!q.topic || r.topics.includes(q.topic)) &&
         (!q.kind || q.kind === r.kind) &&
         (!q.need || q.need === r.need) &&
@@ -391,6 +408,7 @@ export class ContentIndex {
           topicLabels,
           eligibility,
           clusters: row.clusters,
+          archivedReply: row.archivedReply,
           matches: [],
           prior: [],
         };
@@ -407,6 +425,7 @@ export class Advertising {
     const eligible = this.index.docs.filter(
       (r) =>
         (r.topics.length || r.brands.length || q.q?.trim() || q.brand?.trim()) &&
+        !r.archivedReply &&
         !r.flagged &&
         (!r.eligibility || ['neither', 'incidental_reference'].includes(r.eligibility)) &&
         r.risk !== 'high' &&
@@ -564,7 +583,7 @@ export class Moderation {
                       : found.length
                         ? 'keyword'
                         : 'unclear';
-      if (r.auditSignal) r.reason = 'audit';
+      if (r.auditSignal) r.reason = r.earlierReferral ? 'priorAudit' : 'audit';
       r.reviewHash = hash([
         r.revision,
         r.matches,
@@ -573,7 +592,7 @@ export class Moderation {
         r.prior,
         r.concerns,
         r.priority,
-        r.reason,
+        r.earlierReferral ? 'audit' : r.reason,
         r.risk,
         r.eligibility,
         ...(r.auditSignal ? [r.auditSignal] : []),
