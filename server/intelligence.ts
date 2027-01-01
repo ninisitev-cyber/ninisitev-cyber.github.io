@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
+import { finder, normalize, tokens } from '../src/words.js';
+export { normalize };
 
 type Query = Record<string, string>;
 type Priority = 'low' | 'medium' | 'high';
@@ -50,17 +52,6 @@ type TermEdit = Match & {
 };
 type Decision = { id: string; revision: string; previous: number; decision: string; notes: string };
 type Seed = Record<string, { severity: Priority; terms: string[] }>;
-export function normalize(s = '') {
-  return String(s)
-    .toLowerCase()
-    .replace(
-      /[يكۀىؤأإآ۰-۹٠-٩]/gu,
-      (c) => 'یکهیوااا01234567890123456789'['يكۀىؤأإآ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(c)],
-    )
-    .replace(/[\u064b-\u065fـ]/gu, '')
-    .replace(/[\s\u200c]+/gu, ' ')
-    .trim();
-}
 function count(list: string[]) {
   const map = new Map<string, number>();
   for (const key of list) map.set(key, (map.get(key) || 0) + 1);
@@ -260,7 +251,15 @@ export class ContentIndex {
     const lookup = (s: string) => (Object.hasOwn(this.aliases, s) ? this.aliases[s] : '');
     const alias = lookup(brand),
       phrase = lookup(keyword);
-    const words = keyword.split(' ').filter(Boolean);
+    // Match whole words. A substring test returned 556 unrelated messages for وام (loan).
+    const parts = tokens(keyword);
+    const words = (parts.length ? parts : keyword ? [keyword] : []).map((text) => ({
+      text,
+      found: finder(text),
+      brand: lookup(text),
+    }));
+    const inText = finder(keyword),
+      brandInText = finder(brand);
     const filters = rows.filter(
       (r) =>
         (!q.archive || r.archivedReply) &&
@@ -278,21 +277,21 @@ export class ContentIndex {
         (!brand ||
           (alias
             ? r.brands.includes(alias)
-            : r.terms.includes(brand) || r.brands.some((x) => normalize(x).includes(brand)))) &&
+            : brandInText(r.terms) || r.brands.some((x) => normalize(x).includes(brand)))) &&
         ((phrase && r.brands.includes(phrase)) ||
           words.every(
-            (s) =>
-              r.terms.includes(s) ||
-              r.heading.includes(s) ||
-              r.topics.includes(s) ||
-              r.brands.includes(lookup(s)) ||
-              r.brands.some((b) => normalize(b) === s),
+            ({ text, found, brand }) =>
+              found(r.terms) ||
+              found(r.heading) ||
+              r.topics.includes(text) ||
+              r.brands.includes(brand) ||
+              r.brands.some((b) => normalize(b) === text),
           )),
     );
     const pattern = patterns.get(q.topic);
     const score = (r: Entry) =>
-      (keyword && r.terms.includes(keyword) ? 10 : 0) +
-      (keyword && r.heading.includes(keyword) ? 4 : 0) +
+      (keyword && inText(r.terms) ? 10 : 0) +
+      (keyword && inText(r.heading) ? 4 : 0) +
       (pattern ? themeEvidence(r, q.topic, pattern) : Number(r.kind === 'topic'));
     const scored = filters.map((r) => ({ r, score: score(r) }));
     const sorted = scored
@@ -417,52 +416,178 @@ export class ContentIndex {
   }
 }
 
-// Context only. No user identifiers, free text, URLs, activation or targeting decisions.
+type Suitability = { id: number; decision: 'suitable' | 'unsuitable'; actor: string; notes: string; at: string };
+type SuitabilityBody = {
+  id: string;
+  candidate: string;
+  previous: number;
+  decision: string;
+  notes: string;
+  topic?: string;
+  brand?: string;
+  q?: string;
+};
+
+// Context only. No user identifiers, message text, URLs, activation or targeting decisions.
 export class Advertising {
-  constructor(private readonly index: ContentIndex) {}
+  private readonly db: DatabaseSync;
+  private readonly keys = new Map<string, string>();
+  private readonly latest = new Map<string, Suitability>();
+  constructor(
+    private readonly index: ContentIndex,
+    dbFile: string,
+  ) {
+    this.db = new DatabaseSync(dbFile);
+    this.db.exec(
+      'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS suitability(id INTEGER PRIMARY KEY, doc TEXT NOT NULL, candidate TEXT NOT NULL, subject TEXT NOT NULL, actor TEXT NOT NULL, decision TEXT NOT NULL, notes TEXT NOT NULL, at TEXT NOT NULL);',
+    );
+    for (const r of this.db.prepare('SELECT * FROM suitability ORDER BY id').all() as (Suitability & {
+      candidate: string;
+      subject: string;
+    })[]) {
+      const { id, decision, actor, notes, at } = r;
+      this.latest.set(r.candidate + r.subject, { id, decision, actor, notes, at });
+    }
+  }
+  /** Identifies one text revision, so an edited message needs a new decision. */
+  candidate(r: Entry) {
+    if (!this.keys.has(r.id)) this.keys.set(r.id, hash([r.id, r.revision]));
+    return this.keys.get(r.id)!;
+  }
+  /** What the advertiser asked for. A message that suits baby food need not suit a loan. */
+  private subject(q: Query) {
+    const named = (s?: string) => {
+      const key = normalize(s);
+      return Object.hasOwn(this.index.aliases, key) ? this.index.aliases[key] : key;
+    };
+    const subject = { topic: q.topic || '', brand: named(q.brand), keyword: named(q.q) };
+    return Object.values(subject).some(Boolean) ? subject : null;
+  }
+  private decision(r: Entry, subject: ReturnType<Advertising['subject']>) {
+    return subject ? this.latest.get(this.candidate(r) + JSON.stringify(subject)) : undefined;
+  }
+  private eligible(r: Entry, q: Query) {
+    return (
+      (r.topics.length || r.brands.length || q.q?.trim() || q.brand?.trim()) &&
+      !r.archivedReply &&
+      !r.flagged &&
+      (!r.eligibility || ['neither', 'incidental_reference'].includes(r.eligibility)) &&
+      r.risk !== 'high' &&
+      r.risk !== 'medium'
+    );
+  }
   candidates(q: Query) {
     check(!q.screen || ['assessed', 'unassessed'].includes(q.screen));
-    const eligible = this.index.docs.filter(
-      (r) =>
-        (r.topics.length || r.brands.length || q.q?.trim() || q.brand?.trim()) &&
-        !r.archivedReply &&
-        !r.flagged &&
-        (!r.eligibility || ['neither', 'incidental_reference'].includes(r.eligibility)) &&
-        r.risk !== 'high' &&
-        r.risk !== 'medium',
+    check(!q.suitability || ['pending', 'suitable', 'unsuitable'].includes(q.suitability));
+    const subject = this.subject(q);
+    check(!q.suitability || subject);
+    const status = (r: Entry) => this.decision(r, subject)?.decision || 'pending';
+    const screened = (r: Entry) => !q.screen || Boolean(r.eligibility) === (q.screen === 'assessed');
+    const decided = (r: Entry) => !q.suitability || status(r) === q.suitability;
+    const all = this.index.select(
+      this.index.docs.filter((r) => this.eligible(r, q)),
+      q,
     );
-    const all = this.index.select(eligible, q);
-    const assessed = all.filter((r) => r.eligibility).length;
+    // Each group of counts reflects the other filter, so a count always equals its list.
+    const byScreen = all.filter(decided),
+      byDecision = all.filter(screened);
+    const assessed = byScreen.filter((r) => r.eligibility).length;
+    const tally = (s: string) => byDecision.filter((r) => status(r) === s).length;
     return {
-      rows: q.screen
-        ? this.index.select(
-            eligible.filter((r) => Boolean(r.eligibility) === (q.screen === 'assessed')),
-            q,
-          )
-        : all,
-      screening: { all: all.length, assessed, unassessed: all.length - assessed },
+      subject,
+      // Rank again after filtering. The first page balances discussions within the visible set.
+      rows:
+        q.screen || q.suitability
+          ? this.index.select(
+              all.filter((r) => screened(r) && decided(r)),
+              q,
+            )
+          : all,
+      screening: { all: byScreen.length, assessed, unassessed: byScreen.length - assessed },
+      suitability: subject && {
+        all: byDecision.length,
+        pending: tally('pending'),
+        suitable: tally('suitable'),
+        unsuitable: tally('unsuitable'),
+      },
     };
   }
   select(q: Query) {
     return this.candidates(q).rows;
   }
-  export(q: Query) {
-    check(q.q?.trim() || q.topic || q.brand?.trim());
-    const rows = this.select(q);
+  list(q: Query, withNotes = false) {
+    const { rows, ...rest } = this.candidates(q);
+    const page = this.index.page(rows, q, false);
     return {
-      schema: 'context-candidates/v1',
+      ...page,
+      ...rest,
+      items: page.items.map((item) => {
+        const row = this.index.byId.get(item.id)!;
+        const found = this.decision(row, rest.subject);
+        const { id, decision, at } = found || {};
+        return {
+          ...item,
+          candidate: this.candidate(row),
+          suitability: found ? (withNotes ? found : { id, decision, at }) : null,
+        };
+      }),
+    };
+  }
+  decide(body: SuitabilityBody, actor: string) {
+    const fields = [body.topic ?? '', body.brand ?? '', body.q ?? ''];
+    check(fields.every((s) => typeof s === 'string' && s.length <= 120));
+    const [topic, brand, q] = fields;
+    const subject = this.subject({ topic, brand, q });
+    check(
+      subject &&
+        (body.decision === 'suitable' || body.decision === 'unsuitable') &&
+        typeof body.notes === 'string' &&
+        body.notes.length <= 500,
+    );
+    const row = this.index.byId.get(body.id);
+    // The message must still be an eligible match for this subject.
+    check(
+      row &&
+        row.kind !== 'excerpt' &&
+        this.candidate(row) === body.candidate &&
+        this.eligible(row, { topic, brand, q }) &&
+        this.index.select([row], { topic, brand, q }).length &&
+        (this.decision(row, subject)?.id || 0) === body.previous,
+      409,
+      'stale',
+    );
+    const key = JSON.stringify(subject),
+      notes = body.notes.trim(),
+      at = new Date().toISOString();
+    const { lastInsertRowid } = this.db
+      .prepare('INSERT INTO suitability(doc,candidate,subject,actor,decision,notes,at) VALUES(?,?,?,?,?,?,?)')
+      .run(row.id, body.candidate, key, actor, body.decision, notes, at);
+    const saved: Suitability = { id: Number(lastInsertRowid), decision: body.decision, actor, notes, at };
+    this.latest.set(body.candidate + key, saved);
+    return saved;
+  }
+  export(q: Query) {
+    const { rows, subject } = this.candidates(q);
+    check(subject);
+    return {
+      schema: 'context-candidates/v2',
       status: 'review_only',
       deliveryEnabled: false,
       sourceSnapshot: this.index.built,
+      subject,
       count: rows.length,
-      items: rows.map((r) => ({
-        candidate: hash([r.id, r.revision]),
-        context: r.topics,
-        brandMentions: r.brands,
-        purpose: r.need,
-        eligibility: r.eligibility ? 'model_screened' : 'unassessed',
-        requiresApproval: true,
-      })),
+      items: rows.map((r) => {
+        const suitability = this.decision(r, subject)?.decision || 'pending';
+        return {
+          candidate: this.candidate(r),
+          context: r.topics,
+          brandMentions: r.brands,
+          purpose: r.need,
+          eligibility: r.eligibility ? 'model_screened' : 'unassessed',
+          suitability,
+          requiresApproval: suitability !== 'suitable',
+        };
+      }),
     };
   }
 }

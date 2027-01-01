@@ -1,3 +1,5 @@
+import { displaySource } from './words.js';
+
 type Row = Record<string, any>;
 type Pair = [string, number];
 type Page = 'overview' | 'content' | 'ads' | 'review' | 'keywords' | 'quality';
@@ -82,6 +84,8 @@ const dictionary: Record<string, [string, string]> = {
   'home_appliances.general': ['Appliances', 'لوازم خانگی'],
   pending: ['Pending', 'در انتظار'],
   reviewed: ['Reviewed', 'بررسی شده'],
+  suitable: ['Suitable', 'مناسب'],
+  unsuitable: ['Not suitable', 'نامناسب'],
   approve: ['Agreed', 'تأیید شد'],
   reject: ['Disagreed', 'رد شد'],
   keyword: ['Keyword only', 'فقط تطبیق واژه'],
@@ -350,7 +354,7 @@ function filters() {
  <datalist id="brands">${pairs('brands')
    .map((b: string) => `<option value="${esc(b)}"></option>`)
    .join('')}</datalist>
- ${['cluster', 'thread', 'screen', 'comparison', 'order', 'archive']
+ ${['cluster', 'thread', 'screen', 'suitability', 'comparison', 'order', 'archive']
    .filter((k) => filter[k])
    .map((k) => `<input type="hidden" name="${k}" value="${esc(filter[k])}">`)
    .join('')}
@@ -392,8 +396,10 @@ function highlighted(str: string, r: Row) {
   if (!words.length) return esc(str);
   const pattern = words
     .sort((a, b) => b.length - a.length)
-    .map((x) => x.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&'))
+    .map(displaySource)
+    .filter(Boolean)
     .join('|');
+  if (!pattern) return esc(str);
   return str
     .split(new RegExp('(' + pattern + ')', 'giu'))
     .map((v, i) => (i % 2 ? `<mark>${esc(v)}</mark>` : esc(v)))
@@ -413,7 +419,7 @@ function list() {
      ) => `<button type="button" class="item" data-action="pick" data-id="${esc(r.id)}" aria-pressed="${selected === r.id}">
  <span class="row"><small>${tr(r.kind)} · ${sourceLabel(r)}</small>${page === 'review' ? tag(tr(r.priority), r.priority) : r.topics.length ? tag(tr(r.topics[0]), 'violet') : ''}</span>
  <b dir="auto">${highlighted(r.title || tr(r.kind), r)}</b><span dir="auto" class="snippet">${highlighted(r.text.slice(0, 210), r)}</span>
- ${page === 'review' ? `<span class="item-info">${tr(r.reason)} ${r.feedback ? tag(tr(r.feedback.decision), 'green') : ''}</span>` : ''}</button>`,
+ ${page === 'review' ? `<span class="item-info">${tr(r.reason)} ${r.feedback ? tag(tr(r.feedback.decision), 'green') : ''}</span>` : page === 'ads' && r.suitability ? `<span class="item-info">${suitabilityTag(r)}</span>` : ''}</button>`,
    )
    .join('')}</div></section>`;
 }
@@ -512,7 +518,8 @@ function detail(r: Row) {
  }
  ${
    !review
-     ? jump('content', l('Read discussion', 'مشاهده گفت‌وگو'), { thread: r.thread })
+     ? (page === 'ads' ? suitabilityForm(r) : '') +
+       jump('content', l('Read discussion', 'مشاهده گفت‌وگو'), { thread: r.thread })
      : `<form id="feedback">
  <label>${l('Do you agree with the assessment?', 'آیا با این ارزیابی موافقید؟')}<textarea name="notes" maxlength="500" rows="1" dir="auto" placeholder="${l('Optional feedback · no personal information', 'یادداشت اختیاری، بدون اطلاعات شخصی')}"></textarea></label>
  <div class="toolbar"><button class="btn accept" value="approve">${icon('Check')}${l('Agree', 'تأیید ارزیابی')}</button><button class="btn reject" value="reject">${icon('X')}${l('Disagree', 'رد ارزیابی')}</button>
@@ -520,6 +527,24 @@ function detail(r: Row) {
  <small>${staticHost() ? l('Feedback stays in this tab until reload.', 'بازخورد فقط تا بارگذاری مجدد در این برگه می‌ماند.') : l('Saves local feedback only. No post is changed.', 'فقط نظر شما ذخیره می‌شود. هیچ پستی تغییر نمی‌کند.')}</small></form>`
  }
  <div class="toolbar back">${act('prev', l('Previous', 'قبلی'), '', 'quiet', data.items[0].id === selected ? 'disabled' : '')}${act('next', l('Next', 'بعدی'), '', 'quiet', data.items.at(-1).id === selected ? 'disabled' : '')}</div>`;
+}
+const suitabilityTag = (r: Row) =>
+  tag(tr(r.suitability.decision), r.suitability.decision === 'suitable' ? 'green' : 'high');
+const subjectName = () =>
+  [filter.topic && tr(filter.topic), filter.brand?.trim(), filter.q?.trim()].filter(Boolean).join(' + ');
+function suitabilityForm(r: Row) {
+  const past = r.suitability;
+  const status = past
+    ? `<p class="decided">${suitabilityTag(r)}<small>${past.actor ? `<bdi>${esc(past.actor)}</bdi>${l(', ', '، ')}` : ''}${date(past.at)}</small></p>${past.notes ? `<p dir="auto">${esc(past.notes)}</p>` : ''}`
+    : '';
+  if (!data.subject)
+    return `<p class="audit-note">${icon('Info')}${l('Filter by theme, keyword or brand to record whether this message suits that subject.', 'برای ثبت تناسب این پیام، ابتدا موضوع، عبارت یا برند را در فیلترها انتخاب کنید.')}</p>`;
+  if (!staticHost() && !canReview()) return status && `<div class="suits">${status}</div>`;
+  const question = l('Does this message suit an ad about', 'آیا این پیام برای تبلیغ درباره');
+  return `<form id="suitability" class="suits">${status}
+ <label><span>${question} <bdi>${esc(subjectName())}</bdi>${l('?', ' مناسب است؟')}</span><textarea name="notes" maxlength="500" rows="1" dir="auto" placeholder="${l('Optional note, no personal information', 'یادداشت اختیاری، بدون اطلاعات شخصی')}"></textarea></label>
+ <div class="toolbar"><button class="btn accept" value="suitable">${icon('Check')}${tr('suitable')}</button><button class="btn reject" value="unsuitable">${icon('X')}${tr('unsuitable')}</button></div>
+ <small>${l('Applies to this subject and this version of the text. No ad is delivered.', 'فقط برای همین موضوع و همین نسخه از متن ثبت می‌شود. تبلیغی ارسال نمی‌شود.')}</small></form>`;
 }
 function feedbackReport() {
   const metrics = data.outcomes;
@@ -545,7 +570,17 @@ function screeningTabs() {
   ];
   return `<div class="screening"><div class="chips">
     ${choices.map(([key, label]) => `<a class="chip ${(filter.screen || '') === key ? 'chosen' : ''}" href="${href({ screen: key })}">${label}<b>${num(data.screening[key || 'all'])}</b></a>`).join('')}
-    </div><p class="sub">${l('The exclusion check covers political and religious topics. Every placement still needs review.', 'غربال موضوعی فقط به محتوای سیاسی و مذهبی می‌پردازد. همه جایگاه‌ها همچنان به بررسی نیاز دارند.')}</p></div>`;
+    </div><p class="sub">${l('The exclusion check covers political and religious topics only.', 'غربال موضوعی فقط به محتوای سیاسی و مذهبی می‌پردازد.')}</p>
+    ${
+      data.suitability
+        ? `<div class="chips suits-tabs"><b>${l('Review result', 'نتیجه بازبینی')}</b>${['', 'pending', 'suitable', 'unsuitable']
+            .map(
+              (key) =>
+                `<a class="chip ${(filter.suitability || '') === key ? 'chosen' : ''}" href="${href({ suitability: key })}">${tr(key || 'all')}<b>${num(data.suitability[key || 'all'])}</b></a>`,
+            )
+            .join('')}</div>`
+        : ''
+    }</div>`;
 }
 function workspace() {
   const review = page === 'review',
@@ -792,8 +827,7 @@ document.addEventListener('click', async (e) => {
       }
       case 'export-samples': {
         if (!staticHost() || page !== 'ads') return;
-        const { exportSamples } = await import('./samples.js');
-        const blob = new Blob([JSON.stringify(exportSamples(filter), null, 2)], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify(samples.export(filter), null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = 'sample-ad-contexts.json';
@@ -887,6 +921,31 @@ document.addEventListener('submit', async (e) => {
         });
         await render(true);
         toast(l('Keyword library updated and messages rescanned.', 'واژه‌ها به‌روز و پیام‌ها پویش شدند.'));
+        break;
+      }
+      case 'suitability': {
+        const r = active(),
+          decision = (e.submitter as HTMLButtonElement)?.value;
+        if (!decision) return;
+        const pos = data.items.indexOf(r);
+        await api('suitability', {
+          id: r.id,
+          candidate: r.candidate,
+          previous: r.suitability?.id || 0,
+          decision,
+          notes: values.notes || '',
+          topic: filter.topic || '',
+          brand: filter.brand || '',
+          q: filter.q || '',
+        });
+        if (filter.suitability === 'pending') selected = data.items[pos + 1]?.id || '';
+        await render(true);
+        document.getElementById('detail')?.scrollIntoView({ block: 'nearest' });
+        toast(
+          decision === 'suitable'
+            ? l('Marked suitable.', 'مناسب ثبت شد.')
+            : l('Marked not suitable.', 'نامناسب ثبت شد.'),
+        );
         break;
       }
       case 'feedback': {

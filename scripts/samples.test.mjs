@@ -74,6 +74,24 @@ test('search, filters, discussion navigation and export cover both pages', () =>
   assert.equal(exportSamples({ screen: 'assessed', brand: 'xiaomi', page: '2' }).count, 2);
 });
 
+test('suitability belongs to one subject and reaches the export', () => {
+  const demo = new Samples();
+  const view = (q) => demo.request('ads?' + new URLSearchParams(q));
+  const row = view({ topic: 'education' }).items[0];
+  const vote = { id: row.id, candidate: row.candidate, previous: 0, decision: 'suitable', topic: 'education' };
+  assert.throws(() => demo.request('suitability', { ...vote, topic: '' }), /invalid/);
+  demo.request('suitability', vote);
+  assert.throws(() => demo.request('suitability', vote), /stale/);
+  assert.equal(view({ topic: 'education', suitability: 'suitable' }).total, 1);
+  assert.equal(view({ brand: row.brands[0] }).suitability.suitable, 0);
+  const out = demo.export({ topic: 'education' });
+  assert.deepEqual(
+    out.items.filter((r) => !r.requiresApproval).map((r) => [r.candidate, r.suitability]),
+    [[row.id, 'suitable']],
+  );
+  assert.ok(!out.deliveryEnabled && out.subject.topic === 'education');
+});
+
 test('keyword matches include harmless cases and miss some cases that need review', () => {
   const demo = new Samples();
   const cases = demo.request('overview').checks;

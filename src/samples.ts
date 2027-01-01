@@ -1,6 +1,9 @@
 import { cases, discussions, initialKeywords, type Keyword, type Priority } from './sample-data.js';
 
+import { finder, normalize, tokens } from './words.js';
+
 type Params = Record<string, string>;
+type Suitability = { id: number; decision: string; actor: string; notes: string; at: string };
 type Feedback = { id: number; decision: string; revision: string; notes: string; actor: string; at: string };
 type Row = {
   id: string;
@@ -22,16 +25,6 @@ type Row = {
   feedback?: Feedback;
 };
 
-function normalize(text = '') {
-  return text
-    .toLowerCase()
-    .replace(/[يى]/g, 'ی')
-    .replace(/ك/g, 'ک')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/[\u064b-\u065fـ]/gu, '')
-    .replace(/[\s\u200c]+/gu, ' ')
-    .trim();
-}
 function words(text: string) {
   return normalize(text)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -79,12 +72,12 @@ function lookup(text: string) {
 }
 
 function select(rows: Row[], q: Params) {
-  const tokens = lookup(q.q).split(' '),
+  const found = tokens(lookup(q.q)).map(finder),
     brand = lookup(q.brand);
   return rows.filter((r) => {
     const text = normalize([r.title, r.text, ...r.topics].join(' '));
     return (
-      tokens.every((word) => text.includes(word)) &&
+      found.every((match) => match(text)) &&
       (!q.brand || r.brands.some((b) => normalize(b).includes(brand))) &&
       (!q.topic || r.topics.includes(q.topic)) &&
       (!q.need || r.need === q.need) &&
@@ -98,12 +91,34 @@ function select(rows: Row[], q: Params) {
     );
   });
 }
-function candidates(q: Params) {
+const subjectOf = (q: Params) => {
+  const parts = { topic: q.topic || '', brand: lookup(q.brand), keyword: lookup(q.q) };
+  return Object.values(parts).some(Boolean) ? parts : null;
+};
+type Decisions = Map<string, Suitability>;
+function candidates(q: Params, decisions: Decisions = new Map()) {
+  const subject = subjectOf(q);
+  const decision = (r: Row) => (subject ? decisions.get(r.id + JSON.stringify(subject)) || null : null);
+  const status = (r: Row) => decision(r)?.decision || 'pending';
   const all = select(ads, q);
-  const assessed = all.filter((r) => r.eligibility).length;
+  const screened = (r: Row) => !q.screen || Boolean(r.eligibility) === (q.screen === 'assessed');
+  const decided = (r: Row) => !q.suitability || status(r) === q.suitability;
+  const byScreen = all.filter(decided),
+    byDecision = all.filter(screened);
+  const assessed = byScreen.filter((r) => r.eligibility).length;
+  const tally = (s: string) => byDecision.filter((r) => status(r) === s).length;
   return {
-    rows: all.filter((r) => !q.screen || Boolean(r.eligibility) === (q.screen === 'assessed')),
-    screening: { all: all.length, assessed, unassessed: all.length - assessed },
+    subject,
+    decision,
+    status,
+    rows: all.filter((r) => screened(r) && decided(r)),
+    screening: { all: byScreen.length, assessed, unassessed: byScreen.length - assessed },
+    suitability: subject && {
+      all: byDecision.length,
+      pending: tally('pending'),
+      suitable: tally('suitable'),
+      unsuitable: tally('unsuitable'),
+    },
   };
 }
 function summarize(rows: Row[]) {
@@ -138,20 +153,23 @@ function paginate(rows: Row[], q: Params) {
   };
 }
 
-export function exportSamples(q: Params) {
-  const items = candidates(q).rows.map((r) => ({
+export function exportSamples(q: Params, decisions?: Decisions) {
+  const { rows, status, subject } = candidates(q, decisions);
+  const items = rows.map((r) => ({
     candidate: r.id,
     context: r.topics,
     brandMentions: r.brands,
     purpose: r.need,
     eligibility: r.eligibility ? 'sample_screened' : 'unassessed',
-    requiresApproval: true,
+    suitability: status(r),
+    requiresApproval: status(r) !== 'suitable',
   }));
   return {
-    schema: 'context-candidates/demo-v1',
+    schema: 'context-candidates/demo-v2',
     synthetic: true,
     status: 'review_only',
     deliveryEnabled: false,
+    subject,
     count: items.length,
     items,
   };
@@ -162,6 +180,26 @@ export class Samples {
   private keywords = [...initialKeywords];
   private nextId = initialKeywords.length + 1;
   private history = new Map<string, Feedback[]>();
+  private decisions: Decisions = new Map();
+  export(q: Params) {
+    return exportSamples(q, this.decisions);
+  }
+  private decideSuitability(b: Record<string, any> = {}) {
+    const q = { topic: b.topic || '', brand: b.brand || '', q: b.q || '' };
+    const { rows, subject, decision } = candidates(q, this.decisions);
+    const row = rows.find((r) => r.id === b.id);
+    if (!subject || !['suitable', 'unsuitable'].includes(b.decision)) throw Error('invalid');
+    if (!row || (decision(row)?.id || 0) !== b.previous) throw Error('stale');
+    const saved = {
+      id: b.previous + 1,
+      decision: b.decision,
+      actor: 'Demo',
+      notes: String(b.notes || ''),
+      at: new Date().toISOString(),
+    };
+    this.decisions.set(row.id + JSON.stringify(subject), saved);
+    return saved;
+  }
   private queue(): Row[] {
     return cases.map(([title, text, topic, reason, en, fa], i) => {
       const id = 'R-' + (i + 1);
@@ -222,9 +260,17 @@ export class Samples {
     const q = Object.fromEntries(new URLSearchParams(query));
     if (route === 'content') return paginate(select(content, q), q);
     if (route === 'ads') {
-      const { rows, screening } = candidates(q);
-      return { ...paginate(rows, q), screening };
+      const { rows, screening, suitability, subject, decision } = candidates(q, this.decisions);
+      const page = paginate(rows, q);
+      return {
+        ...page,
+        screening,
+        suitability,
+        subject,
+        items: page.items.map((r) => ({ ...r, candidate: r.id, suitability: decision(r) })),
+      };
     }
+    if (route === 'suitability') return this.decideSuitability(body);
     if (route === 'keywords' && body) this.edit(body);
     const queue = this.queue();
     const reviewed = queue.filter((r) => r.feedback);

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "npm run workspace",
-    "test": "node --test scripts/samples.test.mjs",
+    "test": "node --test scripts/samples.test.mjs scripts/words.test.mjs",
+    "test:service": "node --test scripts/advertising.test.mjs",
     "workspace": "npm run build && node dist/server/workbench.js",
     "legacy": "npm run build && node scripts/serve.mjs",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.server.json && node scripts/copy-static.mjs",

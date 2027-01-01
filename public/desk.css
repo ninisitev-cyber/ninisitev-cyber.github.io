@@ -1712,3 +1712,29 @@ dialog::backdrop {
     flex-basis: 100%;
   }
 }
+.suits {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.suits label {
+  font-size: 14px;
+}
+.suits textarea {
+  min-height: 44px;
+}
+.suits .decided {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.suits-tabs {
+  align-items: center;
+  margin-top: 14px;
+}
+.suits-tabs > b {
+  font-size: 13px;
+  margin-inline-end: 4px;
+}

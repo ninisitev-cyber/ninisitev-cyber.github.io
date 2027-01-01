@@ -52,13 +52,14 @@ const sidecar = indexFile + '.evaluation.json';
 const evaluation = index.attachEvaluation(
   existsSync(sidecar) ? sidecar : path.join(root, 'runs/workbench-evaluation-v1/workspace.json'),
 );
+const stateFile = process.env.WORKBENCH_STATE || path.join(data, 'workbench-state.sqlite');
 const review = new Moderation(
   index,
-  process.env.WORKBENCH_STATE || path.join(data, 'workbench-state.sqlite'),
+  stateFile,
   path.join(root, 'config/bad_content_keywords.json'),
   path.join(root, 'config/workbench_keywords.json'),
 );
-const ads = new Advertising(index);
+const ads = new Advertising(index, stateFile);
 const { groups: omittedGroups, ...aggregate } = index.summary(index.docs);
 const archivedReplies = index.docs.filter((r) => r.archivedReply).length;
 const sessions = new Map<string, { actor: Actor; expires: number }>();
@@ -74,6 +75,7 @@ const assets = new Set([
   'desk.html',
   'desk.css',
   'assets/desk.js',
+  'assets/words.js',
   'icons.svg',
   'arabic.woff2',
   'latin.woff2',
@@ -180,16 +182,15 @@ http
         check(actor, 401, 'signin');
         if (!post && route === '/api/desk/content')
           return json(res, index.page(index.select(index.docs, q), q, canReview));
-        if (!post && route === '/api/desk/ads') {
-          const { rows, screening } = ads.candidates(q);
-          return json(res, { ...index.page(rows, q, false), screening });
-        }
+        if (!post && route === '/api/desk/ads') return json(res, ads.list(q, canReview));
         if (!post && route === '/api/desk/ads/export') {
           const payload = ads.export(q);
           res.setHeader('Content-Disposition', 'attachment; filename="context-candidates.json"');
           return json(res, payload);
         }
         check(canReview, 403, 'denied');
+        if (post && route === '/api/desk/suitability')
+          return json(res, ads.decide(await body(req), actor.name));
         if (!post && route === '/api/desk/review')
           return json(res, { ...index.page(review.select(q), q), outcomes: review.outcomes() });
         if (!post && route === '/api/desk/history') return json(res, review.history(q.id || ''));
